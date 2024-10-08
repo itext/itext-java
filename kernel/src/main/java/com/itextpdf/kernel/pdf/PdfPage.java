@@ -48,13 +48,15 @@ import com.itextpdf.kernel.xmp.XMPException;
 import com.itextpdf.kernel.xmp.XMPMeta;
 import com.itextpdf.kernel.xmp.XMPMetaFactory;
 import com.itextpdf.kernel.xmp.options.SerializeOptions;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.Set;
 
 public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
 
@@ -157,7 +159,8 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Sets the page rotation.
      *
      * @param degAngle the {@code int}  number of degrees by which the page shall be rotated clockwise
-     *                 when displayed or printed. Shall be a multiple of 90.
+     * when displayed or printed. Shall be a multiple of 90.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setRotation(int degAngle) {
@@ -170,8 +173,10 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * The situation when Contents object is a {@link PdfStream} is treated like a one element array.
      *
      * @param index the {@code int} index of returned {@link PdfStream}.
+     *
      * @return {@link PdfStream} object at specified index;
      * will return null in case page dictionary doesn't adhere to the specification, meaning that the document is an invalid PDF.
+     *
      * @throws IndexOutOfBoundsException if the index is out of range
      */
     public PdfStream getContentStream(int index) {
@@ -298,6 +303,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Sets {@link PdfResources} object.
      *
      * @param pdfResources {@link PdfResources} to set.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setResources(PdfResources pdfResources) {
@@ -310,7 +316,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Sets the XMP Metadata.
      *
      * @param xmpMetadata the {@code byte[]} of XMP Metadata to set.
+     *
      * @return this {@link PdfPage} instance.
+     *
      * @throws IOException in case of writing error.
      */
     public PdfPage setXmpMetadata(byte[] xmpMetadata) throws IOException {
@@ -325,11 +333,13 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
     /**
      * Serializes XMP Metadata to byte array and sets it.
      *
-     * @param xmpMeta          the {@link XMPMeta} object to set.
+     * @param xmpMeta the {@link XMPMeta} object to set.
      * @param serializeOptions the {@link SerializeOptions} used while serialization.
+     *
      * @return this {@link PdfPage} instance.
+     *
      * @throws XMPException in case of XMP Metadata serialization error.
-     * @throws IOException  in case of writing error.
+     * @throws IOException in case of writing error.
      */
     public PdfPage setXmpMetadata(XMPMeta xmpMeta, SerializeOptions serializeOptions) throws XMPException, IOException {
         return setXmpMetadata(XMPMetaFactory.serializeToBuffer(xmpMeta, serializeOptions));
@@ -339,9 +349,11 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Serializes XMP Metadata to byte array and sets it. Uses padding equals to 2000.
      *
      * @param xmpMeta the {@link XMPMeta} object to set.
+     *
      * @return this {@link PdfPage} instance.
+     *
      * @throws XMPException in case of XMP Metadata serialization error.
-     * @throws IOException  in case of writing error.
+     * @throws IOException in case of writing error.
      */
     public PdfPage setXmpMetadata(XMPMeta xmpMeta) throws XMPException, IOException {
         SerializeOptions serializeOptions = new SerializeOptions();
@@ -364,6 +376,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * NOTE: Works only for pages from the document opened in reading mode, otherwise an exception is thrown.
      *
      * @param toDocument a document to copy page to.
+     *
      * @return copied {@link PdfPage}.
      */
     public PdfPage copyTo(PdfDocument toDocument) {
@@ -376,9 +389,10 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * NOTE: Works only for pages from the document opened in reading mode, otherwise an exception is thrown.
      *
      * @param toDocument a document to copy page to.
-     * @param copier     a copier which bears a special copy logic. May be null.
-     *                   It is recommended to use the same instance of {@link IPdfPageExtraCopier}
-     *                   for the same output document.
+     * @param copier a copier which bears a special copy logic. May be null.
+     * It is recommended to use the same instance of {@link IPdfPageExtraCopier}
+     * for the same output document.
+     *
      * @return copied {@link PdfPage}.
      */
     public PdfPage copyTo(PdfDocument toDocument, IPdfPageExtraCopier copier) {
@@ -394,12 +408,12 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * tag structure to process copied fields, like add them to the document and merge fields with the same names.
      *
      * @param toDocument a document to copy page to.
-     * @param copier     a copier which bears a special copy logic. May be null.
-     *                   It is recommended to use the same instance of {@link IPdfPageExtraCopier}
-     *                   for the same output document.
+     * @param copier a copier which bears a special copy logic. May be null.
+     * It is recommended to use the same instance of {@link IPdfPageExtraCopier}
+     * for the same output document.
      * @param addPageToDocument true if page should be added to document.
      * @param pageInsertIndex position to add the page to, if -1 page will be added to the end of the document,
-     *                        will be ignored if addPageToDocument is false.
+     * will be ignored if addPageToDocument is false.
      *
      * @return copied {@link PdfPage}.
      */
@@ -423,7 +437,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Copies page as FormXObject to the specified document.
      *
      * @param toDocument a document to copy to.
+     *
      * @return copied {@link PdfFormXObject} object.
+     *
      * @throws IOException if an I/O error occurs.
      */
     public PdfFormXObject copyAsFormXObject(PdfDocument toDocument) throws IOException {
@@ -492,8 +508,8 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * and stamping modes, also its possible to flush modified objects in append mode.
      *
      * @param flushResourcesContentStreams if true all content streams that are rendered on this page (like form xObjects,
-     *                                     annotation appearance streams, patterns) and also all images associated with this page
-     *                                     will be flushed.
+     * annotation appearance streams, patterns) and also all images associated with this page
+     * will be flushed.
      */
     public void flush(boolean flushResourcesContentStreams) {
         if (isFlushed()) {
@@ -553,6 +569,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * on which the page shall be displayed or printed
      *
      * @return {@link Rectangle} object specified by page Media Box, expressed in default user space units.
+     *
      * @throws PdfException in case of any error while reading MediaBox object.
      */
     public Rectangle getMediaBox() {
@@ -574,7 +591,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
                 }
             }
             if (mediaBoxSize < 4) {
-                throw new PdfException(KernelExceptionMessageConstant. WRONG_MEDIA_BOX_SIZE_TOO_FEW_ARGUMENTS)
+                throw new PdfException(KernelExceptionMessageConstant.WRONG_MEDIA_BOX_SIZE_TOO_FEW_ARGUMENTS)
                         .setMessageParams(mediaBox.size());
             }
         }
@@ -597,6 +614,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * on which the page shall be displayed or printed.
      *
      * @param rectangle the {@link Rectangle} object to set, expressed in default user space units.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setMediaBox(Rectangle rectangle) {
@@ -629,6 +647,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * and then shall be imposed on the output medium in some implementation-defined manner.
      *
      * @param rectangle the {@link Rectangle} object to set, expressed in default user space units.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setCropBox(Rectangle rectangle) {
@@ -641,6 +660,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * when output in a production environment.
      *
      * @param rectangle the {@link Rectangle} object to set, expressed in default user space units.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setBleedBox(Rectangle rectangle) {
@@ -665,6 +685,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * (including potential white space) as intended by the page’s creator.
      *
      * @param rectangle the {@link Rectangle} object to set, expressed in default user space units.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setArtBox(Rectangle rectangle) {
@@ -688,6 +709,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Sets the TrimBox object, that define the intended dimensions of the finished page after trimming.
      *
      * @param rectangle the {@link Rectangle} object to set, expressed in default user space units.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setTrimBox(Rectangle rectangle) {
@@ -711,6 +733,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Get decoded bytes for the whole page content.
      *
      * @return byte array.
+     *
      * @throws PdfException in case of any {@link IOException}.
      */
     public byte[] getContentBytes() {
@@ -742,7 +765,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Gets decoded bytes of a certain stream of a page content.
      *
      * @param index index of stream inside Content.
+     *
      * @return byte array.
+     *
      * @throws PdfException in case of any {@link IOException}.
      */
     public byte[] getStreamBytes(int index) {
@@ -753,6 +778,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Calculates and returns the next available for this page's content stream MCID reference.
      *
      * @return calculated MCID reference.
+     *
      * @throws PdfException in case of not tagged document.
      */
     public int getNextMcid() {
@@ -780,8 +806,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Helper method to add an additional action to this page.
      * May be used in chain.
      *
-     * @param key    a {@link PdfName} specifying the name of an additional action
+     * @param key a {@link PdfName} specifying the name of an additional action
      * @param action the {@link PdfAction} to add as an additional action
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setAdditionalAction(PdfName key, PdfAction action) {
@@ -823,6 +850,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Checks if page contains the specified annotation.
      *
      * @param annotation the {@link PdfAnnotation} to check.
+     *
      * @return {@code true} if page contains specified annotation and {@code false} otherwise.
      */
     public boolean containsAnnotation(PdfAnnotation annotation) {
@@ -839,6 +867,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * May be used in chain.
      *
      * @param annotation the {@link PdfAnnotation} to add.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage addAnnotation(PdfAnnotation annotation) {
@@ -849,11 +878,12 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Adds specified {@link PdfAnnotation} to specified index in annotations array with or without autotagging.
      * May be used in chain.
      *
-     * @param index         the index at which specified annotation will be added. If {@code -1} then annotation will be added
-     *                      to the end of array.
-     * @param annotation    the {@link PdfAnnotation} to add.
+     * @param index the index at which specified annotation will be added. If {@code -1} then annotation will be added
+     * to the end of array.
+     * @param annotation the {@link PdfAnnotation} to add.
      * @param tagAnnotation if {@code true} the added annotation will be autotagged. <p>
-     *                      (see {@link com.itextpdf.kernel.pdf.tagutils.TagStructureContext#getAutoTaggingPointer()})
+     * (see {@link com.itextpdf.kernel.pdf.tagutils.TagStructureContext#getAutoTaggingPointer()})
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage addAnnotation(int index, PdfAnnotation annotation, boolean tagAnnotation) {
@@ -912,6 +942,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * is either Annot or Form.
      *
      * @param annotation an annotation to be removed
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage removeAnnotation(PdfAnnotation annotation) {
@@ -927,12 +958,12 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * conditions are met: annotation content item was its single child and structure element role
      * is either Annot or Form.
      *
-     * @param annotation         an annotation to be removed
+     * @param annotation an annotation to be removed
      * @param rememberTagPointer if set to true, the {@link TagStructureContext#getAutoTaggingPointer()}
-     *                           instance of {@link TagTreePointer} will be moved to the parent of the removed
-     *                           annotation tag. Can be used to add a new annotation to the same place in the
-     *                           tag structure. (E.g. when merged Acroform field is split into a field and
-     *                           a pure widget, the page annotation needs to be replaced by the new one)
+     * instance of {@link TagTreePointer} will be moved to the parent of the removed
+     * annotation tag. Can be used to add a new annotation to the same place in the
+     * tag structure. (E.g. when merged Acroform field is split into a field and
+     * a pure widget, the page annotation needs to be replaced by the new one)
      *
      * @return this {@link PdfPage} instance.
      */
@@ -980,8 +1011,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * This method gets outlines of a current page
      *
      * @param updateOutlines if the flag is {@code true}, the method reads the whole document and creates outline tree.
-     *                       If the flag is {@code false}, the method gets cached outline tree
-     *                       (if it was cached via calling getOutlines method before).
+     * If the flag is {@code false}, the method gets cached outline tree
+     * (if it was cached via calling getOutlines method before).
+     *
      * @return return all outlines of a current page
      */
     public List<PdfOutline> getOutlines(boolean updateOutlines) {
@@ -1003,6 +1035,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Default value - {@code false}.
      *
      * @param ignorePageRotationForContent - true to ignore rotation of the new content on the rotated page.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setIgnorePageRotationForContent(boolean ignorePageRotationForContent) {
@@ -1014,8 +1047,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * This method adds or replaces a page label.
      *
      * @param numberingStyle The numbering style that shall be used for the numeric portion of each page label.
-     *                       May be NULL
-     * @param labelPrefix    The label prefix for page labels in this range. May be NULL
+     * May be NULL
+     * @param labelPrefix The label prefix for page labels in this range. May be NULL
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setPageLabel(PageLabelNumberingStyle numberingStyle, String labelPrefix) {
@@ -1026,10 +1060,11 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * This method adds or replaces a page label.
      *
      * @param numberingStyle The numbering style that shall be used for the numeric portion of each page label.
-     *                       May be NULL
-     * @param labelPrefix    The label prefix for page labels in this range. May be NULL
-     * @param firstPage      The value of the numeric portion for the first page label in the range. Must be greater or
-     *                       equal 1.
+     * May be NULL
+     * @param labelPrefix The label prefix for page labels in this range. May be NULL
+     * @param firstPage The value of the numeric portion for the first page label in the range. Must be greater or
+     * equal 1.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setPageLabel(PageLabelNumberingStyle numberingStyle, String labelPrefix, int firstPage) {
@@ -1075,6 +1110,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * See ISO 32000 12.5, "Annotations" for details.
      *
      * @param tabOrder a {@link PdfName} specifying the annotations tab order. See method description for the allowed values.
+     *
      * @return this {@link PdfPage} instance.
      */
     public PdfPage setTabOrder(PdfName tabOrder) {
@@ -1099,6 +1135,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * its pages in miniature form
      *
      * @param thumb the thumbnail image
+     *
      * @return this {@link PdfPage} object
      */
     public PdfPage setThumbnailImage(PdfImageXObject thumb) {
@@ -1121,7 +1158,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * on which the page might be rendered.
      *
      * @param outputIntent {@link PdfOutputIntent} to add.
+     *
      * @return this {@link PdfPage} object
+     *
      * @see PdfOutputIntent
      */
     public PdfPage addOutputIntent(PdfOutputIntent outputIntent) {
@@ -1141,8 +1180,9 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Helper method that associates specified value with the specified key in the underlying
      * {@link PdfDictionary}. Can be used in method chaining.
      *
-     * @param key   the {@link PdfName} key with which the specified value is to be associated
+     * @param key the {@link PdfName} key with which the specified value is to be associated
      * @param value the {@link PdfObject} value to be associated with the specified key.
+     *
      * @return this {@link PdfPage} object.
      */
     public PdfPage put(PdfName key, PdfObject value) {
@@ -1201,7 +1241,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * For associated files their associated file specification dictionaries shall include the AFRelationship key
      *
      * @param description the file description
-     * @param fs          file specification dictionary of associated file
+     * @param fs file specification dictionary of associated file
      */
     public void addAssociatedFile(String description, PdfFileSpec fs) {
         if (null == ((PdfDictionary) fs.getPdfObject()).get(PdfName.AFRelationship)) {
@@ -1240,6 +1280,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
      * Returns files associated with PDF page.
      *
      * @param create defines whether AF arrays will be created if it doesn't exist
+     *
      * @return associated files array
      */
     public PdfArray getAssociatedFiles(boolean create) {
@@ -1355,7 +1396,7 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
         return contentStream;
     }
 
-    private void copyAnnotations(PdfDocument toDocument,PdfPage page, ICopyFilter copyFilter) {
+    private void copyAnnotations(PdfDocument toDocument, PdfPage page, ICopyFilter copyFilter) {
         for (final PdfAnnotation annot : getAnnotations()) {
             if (copyFilter.shouldProcess(page.getPdfObject(), null, annot.getPdfObject())) {
                 final PdfAnnotation newAnnot = PdfAnnotation.makeAnnotation(
@@ -1456,9 +1497,14 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
     }
 
     private void rebuildFormFieldParent(PdfDictionary field, PdfDictionary newField, PdfDocument toDocument) {
+        rebuildFormFieldParent(field, newField, toDocument, new HashSet<>());
+    }
+
+    private void rebuildFormFieldParent(PdfDictionary field, PdfDictionary newField, PdfDocument toDocument, Set<PdfDictionary> visitedForms) {
         if (newField.containsKey(PdfName.Parent)) {
             return;
         }
+        visitedForms.add(field);
         PdfDictionary oldParent = field.getAsDictionary(PdfName.Parent);
         if (oldParent != null) {
             PdfDictionary newParent = oldParent.copyTo(toDocument, Arrays.asList(PdfName.P, PdfName.Kids,
@@ -1467,10 +1513,10 @@ public class PdfPage extends PdfObjectWrapper<PdfDictionary> {
                 newParent = oldParent.copyTo(toDocument, Arrays.asList(PdfName.P, PdfName.Kids, PdfName.Parent),
                         true, NullCopyFilter.getInstance());
             }
-            if (oldParent == oldParent.getAsDictionary(PdfName.Parent)) {
+            if (visitedForms.contains(oldParent)) {
                 return;
             }
-            rebuildFormFieldParent(oldParent, newParent, toDocument);
+            rebuildFormFieldParent(oldParent, newParent, toDocument, visitedForms);
 
             PdfArray kids = newParent.getAsArray(PdfName.Kids);
             if (kids == null) {

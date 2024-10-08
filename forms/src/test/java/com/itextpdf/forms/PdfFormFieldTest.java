@@ -69,14 +69,14 @@ import com.itextpdf.layout.properties.TextAlignment;
 import com.itextpdf.test.ExtendedITextTest;
 import com.itextpdf.test.annotations.LogMessage;
 import com.itextpdf.test.annotations.LogMessages;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Map;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Tag;
 
 @Tag("IntegrationTest")
 public class PdfFormFieldTest extends ExtendedITextTest {
@@ -182,7 +182,7 @@ public class PdfFormFieldTest extends ExtendedITextTest {
             Assertions.fail(errorMessage);
         }
     }
-    
+
     @Test
     public void formFieldWithFloatBorderTest() throws IOException, InterruptedException {
         String filename = destinationFolder + "formFieldWithFloatBorder.pdf";
@@ -308,7 +308,7 @@ public class PdfFormFieldTest extends ExtendedITextTest {
 
 
         String formFieldName = "TestGroup";
-        RadioFormFieldBuilder builder =    new RadioFormFieldBuilder(pdfDoc, formFieldName);
+        RadioFormFieldBuilder builder = new RadioFormFieldBuilder(pdfDoc, formFieldName);
         PdfButtonFormField group = builder.createRadioGroup();
         group.setValue("1", true);
 
@@ -352,11 +352,11 @@ public class PdfFormFieldTest extends ExtendedITextTest {
         Rectangle rect2 = new Rectangle(36, 680, 20, 20);
 
         String formFieldName = "TestGroup";
-        RadioFormFieldBuilder builder =new RadioFormFieldBuilder(pdfDoc, formFieldName);
+        RadioFormFieldBuilder builder = new RadioFormFieldBuilder(pdfDoc, formFieldName);
         PdfButtonFormField group = builder.createRadioGroup();
         group.setValue("1", true);
 
-        group.addKid(builder.createRadioButton("1",rect1));
+        group.addKid(builder.createRadioButton("1", rect1));
         group.addKid(builder.createRadioButton("2", rect2));
 
         form.addField(group);
@@ -380,17 +380,17 @@ public class PdfFormFieldTest extends ExtendedITextTest {
 
         String formFieldName2 = "TestGroup2";
         RadioFormFieldBuilder builder = new RadioFormFieldBuilder(pdfDoc, formFieldName2);
-        PdfButtonFormField group2 =builder.createRadioGroup();
+        PdfButtonFormField group2 = builder.createRadioGroup();
         group2.setValue("1", true);
 
-        PdfFormAnnotation radio1 =builder
+        PdfFormAnnotation radio1 = builder
                 .createRadioButton("1", rect1)
                 .setBorderWidth(2).setBorderColor(ColorConstants.RED).setBackgroundColor(ColorConstants.LIGHT_GRAY)
                 .setVisibility(PdfFormAnnotation.VISIBLE);
         group2.addKid(radio1);
 
         PdfFormAnnotation radio2 = new RadioFormFieldBuilder(pdfDoc, formFieldName2)
-                .createRadioButton("2",rect2)
+                .createRadioButton("2", rect2)
                 .setBorderWidth(2).setBorderColor(ColorConstants.RED).setBackgroundColor(ColorConstants.LIGHT_GRAY)
                 .setVisibility(PdfFormAnnotation.VISIBLE);
         group2.addKid(radio2);
@@ -1241,8 +1241,8 @@ public class PdfFormFieldTest extends ExtendedITextTest {
                 .createRadioButton("1", new Rectangle(36, 496, 20, 20));
         radioGroup.addKid(radio1);
 
-        PdfFormAnnotation radio2 =builder
-                .createRadioButton( "2", new Rectangle(66, 496, 20, 20));
+        PdfFormAnnotation radio2 = builder
+                .createRadioButton("2", new Rectangle(66, 496, 20, 20));
         radioGroup.addKid(radio2);
         form.addField(radioGroup);
         // signature
@@ -1266,7 +1266,7 @@ public class PdfFormFieldTest extends ExtendedITextTest {
         PdfAcroForm form = PdfFormCreator.getAcroForm(pdfDoc, true);
 
         form.addField(new TextFormFieldBuilder(pdfDoc, "text_helvetica").setWidgetRectangle(
-                new Rectangle(36, 400, 100, 40))
+                        new Rectangle(36, 400, 100, 40))
                 .createText().setValue("Helvetica"));
 
         PdfFont noto = PdfFontFactory.createFont(sourceFolder + "NotoSans-Regular.ttf", PdfEncodings.IDENTITY_H);
@@ -1282,7 +1282,7 @@ public class PdfFormFieldTest extends ExtendedITextTest {
                 "ỨừỪữỮửỬựỰụỤvVwWẃẂẁẀŵŴẅẄxXẍẌyYýÝỳỲŷŶÿŸỹỸẏẎȳȲỷỶ" +
                 "ỵỴzZźŹẑẐžŽżŻẓẒʒƷǯǮþÞŉ";
         PdfFormField textField = new TextFormFieldBuilder(pdfDoc, "text").setWidgetRectangle(
-                new Rectangle(36, 500, 400, 300))
+                        new Rectangle(36, 500, 400, 300))
                 .createMultilineText().setValue(value);
         textField.setFont(noto).setFontSize(12);
 
@@ -1960,6 +1960,35 @@ public class PdfFormFieldTest extends ExtendedITextTest {
 
         Assertions.assertNull(new CompareTool().compareByContent(fileName,
                 sourceFolder + "cmp_pdfWithSignatureAndFontInBuilderFieldTest.pdf", destinationFolder,
+                "diff_"));
+    }
+
+    @Test
+    @LogMessages(messages = @LogMessage(messageTemplate = FormsLogMessageConstants.FORM_FIELD_HAS_CYCLED_PARENT_STRUCTURE,
+            ignore = true))
+    public void formFieldCycleRefTest() throws IOException, InterruptedException {
+        String fileName = destinationFolder + "formFieldCycleRefTest.pdf";
+
+        PdfDocument pdfDoc = new PdfDocument(CompareTool.createTestPdfWriter(fileName));
+        pdfDoc.setTagged();
+        pdfDoc.initializeOutlines();
+
+        PdfAcroForm acroForm = PdfAcroForm.getAcroForm(pdfDoc, true);
+        PdfFormField formField = new CheckBoxFormFieldBuilder(pdfDoc, "TestCheck")
+                .setWidgetRectangle(new Rectangle(36, 560, 20, 20)).createCheckBox().setValue("1", true);
+        PdfFormField child1 = new TextFormFieldBuilder(pdfDoc, "child")
+                .setWidgetRectangle(new Rectangle(100, 300, 200, 20)).createText();
+        PdfFormField child2 = new TextFormFieldBuilder(pdfDoc, "another_name")
+                .setWidgetRectangle(new Rectangle(100, 250, 200, 20)).createText();
+        formField.addKid(child1);
+        child1.addKid(child2);
+        formField.setParent(child2);
+        acroForm.addField(formField);
+
+        pdfDoc.close();
+
+        Assertions.assertNull(new CompareTool().compareByContent(fileName,
+                sourceFolder + "cmp_formFieldCycleRefTest.pdf", destinationFolder,
                 "diff_"));
     }
 
