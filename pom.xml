@@ -526,6 +526,8 @@
                   <exclude>com.itextpdf.commons.bouncycastle</exclude>
                   <!-- Updated embedded org.brotli.dec dependency -->
                   <exclude>com.itextpdf.io.codec.brotli.dec</exclude>
+                  <!--Internal utility class-->
+                  <exclude>com.itextpdf.io.util.UrlUtil</exclude>
                 </excludes>
                 <excludeModules>
                   <excludeModule>bouncy-castle-adapter</excludeModule>

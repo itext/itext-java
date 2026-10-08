@@ -136,7 +136,7 @@ public final class ImageTypeDetector {
     }
 
     private static byte[] readImageType(URL source) {
-        try (InputStream stream = UrlUtil.openStream(source)) {
+        try (InputStream stream = UrlUtil.get(source)) {
             return readImageType(stream);
         } catch (java.io.IOException e) {
             throw new IOException(IoExceptionMessageConstant.IO_EXCEPTION, e);

@@ -23,7 +23,6 @@
 package com.itextpdf.styledxmlparser.resolver.resource;
 
 import com.itextpdf.commons.utils.FileUtil;
-import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.kernel.pdf.xobject.PdfXObject;
 import com.itextpdf.styledxmlparser.exceptions.ReadingByteLimitException;
 import com.itextpdf.styledxmlparser.logs.StyledXmlParserLogMessageConstant;
@@ -265,7 +264,10 @@ public class ResourceResolverTest extends ExtendedITextTest {
     }
 
     @Test
-    @LogMessages(messages = @LogMessage(messageTemplate = IoLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, logLevel = LogLevelConstants.WARN))
+    @LogMessages(messages =
+    @LogMessage(messageTemplate =
+            StyledXmlParserLogMessageConstant.UNABLE_TO_RETRIEVE_STREAM_WITH_GIVEN_BASE_URI,
+            logLevel = LogLevelConstants.ERROR))
     public void attemptToRetrieveBytesFromResourceStyleSheetWithFilterRetrieverTest() {
         String fileName = "retrieveStyleSheetTest.css";
         ResourceResolver resourceResolver = new ResourceResolver(baseUri);
@@ -385,7 +387,9 @@ public class ResourceResolverTest extends ExtendedITextTest {
     }
 
     @Test
-    @LogMessages(messages = @LogMessage(messageTemplate = IoLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, logLevel = LogLevelConstants.WARN))
+    @LogMessages(messages = @LogMessage(messageTemplate =
+            StyledXmlParserLogMessageConstant.UNABLE_TO_RETRIEVE_STREAM_WITH_GIVEN_BASE_URI,
+            logLevel = LogLevelConstants.ERROR))
     public void attemptToRetrieveInputStreamWithFilterRetrieverTest() {
         String fileName = "retrieveStyleSheetTest.css";
         ResourceResolver resourceResolver = new ResourceResolver(baseUri);

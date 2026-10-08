@@ -80,7 +80,7 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.mapMethod("java.lang.Character.isIdentifierIgnorable", "iText.IO.Util.TextUtil.IsIdentifierIgnorable");
         configurator.mapMethod("java.nio.charset.Charset.newEncoder", "iText.IO.Util.TextUtil.NewEncoder");
         configurator.mapMethod("java.io.DataInputStreamReadFully", "iText.IO.Util.StreamUtil.ReadFully", false);
-        configurator.mapMethod("java.net.URL.openStream", "iText.IO.Util.UrlUtil.OpenStream", false);
+        configurator.mapMethod("java.net.URL.openStream", "iText.IO.Util.UrlUtil.get", false);
         configurator.mapMethod("java.lang.Character.isWhitespace", "iText.IO.Util.TextUtil.IsWhiteSpace", false);
         configurator.mapType("java.io.FilterOutputStream", "iText.Commons.Utils.FilterOutputStream");
 
@@ -92,6 +92,12 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.mapMethodToCustomMember("com.itextpdf.io.image.ImageDataFactory.getWebPClass", "GetWebPClass", SharpenConfigCustomMembers.getWebPClass);
 
         configurator.addCustomUsingDeclaration("com.itextpdf.io.image.ImageDataFactory", Arrays.asList("System.IO", "System.Reflection", "iText.Commons.Logs", "iText.Commons.Internal.Runtime"));
+
+        configurator.mapType("java.util.function.BiPredicate<,>", "iText.Commons.Utils.BiPredicate");
+
+        configurator.mapFunctionalInterfaceToDelegate("java.util.function.BiPredicate");
+
+        configurator.mapType("javax.net.ssl.SSLContext", "System.Net.Security.RemoteCertificateValidationCallback");
     }
 
     @Override

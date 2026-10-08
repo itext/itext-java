@@ -94,7 +94,7 @@ public class ImageDataFactoryTest extends ExtendedITextTest {
 
     private void testImageTypeSupport(URL location, boolean expectedResult) throws IOException {
         Assertions.assertEquals(expectedResult, ImageDataFactory.isSupportedType(location));
-        try (InputStream inputStream = UrlUtil.openStream(location)) {
+        try (InputStream inputStream = UrlUtil.get(location)) {
             Assertions.assertEquals(expectedResult, ImageDataFactory.isSupportedType(StreamUtil.inputStreamToArray(inputStream)));
         }
     }

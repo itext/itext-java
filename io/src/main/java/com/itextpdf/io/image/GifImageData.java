@@ -140,9 +140,9 @@ public class GifImageData {
     void loadData() throws java.io.IOException {
         InputStream input = null;
         try {
-            input = UrlUtil.openStream(url);
+            input = UrlUtil.get(url);
             ByteArrayOutputStream stream = new ByteArrayOutputStream();
-            StreamUtil.transferBytes(UrlUtil.openStream(url), stream);
+            StreamUtil.transferBytes(input, stream);
             data = stream.toByteArray();
         } finally {
             if (input != null) {

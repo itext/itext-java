@@ -25,6 +25,9 @@ package com.itextpdf.test;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Assertions;
 import org.opentest4j.AssertionFailedError;
 
 /**
@@ -78,6 +81,62 @@ public class AssertUtil {
     public static void assertPassedWithinRandomTimeout(ThrowingRunnable assertion,
             Duration timeout, Duration maxSleepTime) throws Exception {
         assertPassedWithinTimeout(assertion, timeout, () -> Math.round(maxSleepTime.toMillis() * Math.random()));
+    }
+
+    /**
+     * Assert that the actual log message matches the expected message constant.
+     *
+     * @param messageConstant the expected message constant with placeholders for parameters
+     * @param actual          the actual log message to be checked
+     */
+    public static void assertLogMessage(String messageConstant, String actual) {
+        assertLogMessage(messageConstant, actual, false);
+    }
+
+    /**
+     * Assert that the actual log message matches the expected message constant.
+     *
+     * @param messageConstant the expected message constant with placeholders for parameters
+     * @param actual          the actual log message to be checked
+     * @param params          the values to complete the message
+     */
+    public static void assertLogMessage(String messageConstant, String actual, Object... params) {
+        String expectedResult = messageConstant;
+        for (int i = 0; i < params.length; i++) {
+            expectedResult = expectedResult.replace("{" + i + "}", params[i].toString());
+        }
+        Assertions.assertEquals(expectedResult, actual, "Expected message to match: "
+                + expectedResult + ", but was: " + actual);
+    }
+
+    /**
+     * Assert that the actual log message matches the expected message constant,
+     * allowing for empty parameters if specified.
+     *
+     * @param messageConstant      the expected message constant with placeholders for parameters
+     * @param actual               the actual log messageto be checked
+     * @param allowEmptyParameters whether to allow empty parameters in the actual log message
+     */
+    public static void assertLogMessage(String messageConstant, String actual, boolean allowEmptyParameters) {
+        char wildcard = '+';
+        if (allowEmptyParameters) {
+            wildcard = '*';
+        }
+        Matcher placeholders = Pattern.compile("\\{\\d+\\}").matcher(messageConstant);
+        StringBuilder regexBuilder = new StringBuilder();
+        int start = 0;
+        while (placeholders.find()) {
+            regexBuilder.append(Pattern.quote(messageConstant.substring(start, placeholders.start())));
+            regexBuilder.append('.').append(wildcard).append('?');
+            start = placeholders.end();
+        }
+        regexBuilder.append(Pattern.quote(messageConstant.substring(start)));
+        String pattern = regexBuilder.toString();
+        Pattern regex = Pattern.compile(pattern);
+        if (!regex.matcher(actual).matches()) {
+            throw new AssertionFailedError("Expected message to match pattern: " + pattern +
+                    ", but was: " + actual);
+        }
     }
 
     private static void assertPassedWithinTimeout(ThrowingRunnable assertion,
