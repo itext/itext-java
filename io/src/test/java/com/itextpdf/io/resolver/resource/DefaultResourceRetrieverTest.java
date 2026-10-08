@@ -22,25 +22,23 @@
  */
 package com.itextpdf.io.resolver.resource;
 
+import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.commons.utils.StringNormalizer;
-import com.itextpdf.io.logs.IoLogMessageConstant;
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+// Android-Conversion-Skip-Line (TestResourceServer is not supported on Android)
+import com.itextpdf.io.util.TestResourceServer;
 import com.itextpdf.test.ExtendedITextTest;
-import com.itextpdf.test.annotations.LogMessage;
-import com.itextpdf.test.annotations.LogMessages;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.net.BindException;
-import java.net.InetAddress;
 import java.net.MalformedURLException;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,41 +46,68 @@ import org.junit.jupiter.api.Test;
 @Tag("IntegrationTest")
 public class DefaultResourceRetrieverTest extends ExtendedITextTest {
     private final static String SOURCE_FOLDER = "./src/test/resources/com/itextpdf/io/resolver/resource/";
+    public static final String HEADER_NAME_USER_AGENT = "User-agent";
+    public static final String HEADER_NAME_TEST_HEADER = "Test-header";
+    public static final String HEADER_VALUE_DEFAULT_USER_AGENT = "DEFAULT User Agent";
+    public static final String HEADER_VALUE_TEST_USER_AGENT = "TEST User Agent";
+
+    public static final String HEADER_VALUE_DEFAULT_TEST_HEADER = "DEFAULT test header";
+    public static final String COMPLETE_USER_AGENT = HEADER_NAME_USER_AGENT + ": " + HEADER_VALUE_DEFAULT_USER_AGENT;
+    public static final String COMPLETE_TEST_USER_AGENT = HEADER_NAME_USER_AGENT + ": " + HEADER_VALUE_TEST_USER_AGENT;
+    public static final String COMPLETE_TEST_HEADER = HEADER_NAME_TEST_HEADER + ": " + HEADER_VALUE_DEFAULT_TEST_HEADER;
+
+    // Android-Conversion-Skip-Block-Start (DEVSIX-6459 Some different random connect exceptions on Android)
+    private TestResourceServer server;
+
+    @AfterEach
+    public void tearDown() {
+        if (server != null) {
+            server.stop();
+        }
+    }
+    // Android-Conversion-Skip-Block-End (DEVSIX-6459 Some different random connect exceptions on Android)
 
 
     @Test
-    // Android-Conversion-Ignore-Test DEVSIX-6459 Some different random connect exceptions on Android
-    public void retrieveResourceReadTimeoutTest() throws IOException, InterruptedException {
-
-        TestResource thread = new TestResource(1000);
-        thread.start();
-        while (!thread.isStarted() && !thread.isFailed()) {
-            Thread.sleep(250);
-        }
-        Assertions.assertNull(thread.getException());
-        Assertions.assertFalse(thread.failed);
-        URL url = new URL("http://127.0.0.1:" + thread.getPort() + "/");
+    public void connectionSettingsSetterAndGetterTest() throws MalformedURLException {
         DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
-        resourceRetriever.setReadTimeout(500);
+        RequestSettings requestSettings = new RequestSettings()
+                .withConnectTimeout(1000)
+                .withReadTimeout(2000)
+                .withUrlFilter(url -> url.getProtocol().equals("https"));
+        resourceRetriever.setRequestSettings(requestSettings);
 
-        Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
-                () -> resourceRetriever.getInputStreamByUrl(url)
-        );
-        Assertions.assertEquals("read timed out", StringNormalizer.toLowerCase(e.getMessage()));
+        Assertions.assertEquals(1000, resourceRetriever.getRequestSettings().getConnectTimeout());
+        Assertions.assertEquals(2000, resourceRetriever.getRequestSettings().getReadTimeout());
+        Assertions.assertFalse(resourceRetriever.getRequestSettings().getUrlFilter().test(new URL("http://example.com")));
+        Assertions.assertTrue(resourceRetriever.getRequestSettings().getUrlFilter().test(new URL("https://example.com")));
+
+        Assertions.assertArrayEquals(requestSettings.getRequestContent(), resourceRetriever.getRequestSettings().getRequestContent());
+        Assertions.assertEquals(requestSettings.getRequestHeaders(), resourceRetriever.getRequestSettings().getRequestHeaders());
+        Assertions.assertEquals(requestSettings.getResourceSizeByteLimit(), resourceRetriever.getRequestSettings().getResourceSizeByteLimit());
+        Assertions.assertEquals(requestSettings.getResourceSizeByteLimit(), resourceRetriever.getRequestSettings().getResourceSizeByteLimit());
+        Assertions.assertEquals(requestSettings.getMaxRedirects(), resourceRetriever.getRequestSettings().getMaxRedirects());
+        Assertions.assertEquals(requestSettings.getSslContext(), resourceRetriever.getRequestSettings().getSslContext());
     }
 
     @Test
-    // Android-Conversion-Ignore-Test DEVSIX-6459 Some different random connect exceptions on Android
-    public void retrieveResourceConnectTimeoutTest() throws IOException {
-        URL url = new URL("http://10.255.255.1/");
+    public void setRequestSettingsWithUrlFilterHonorsFilterUrlMethodTest() throws MalformedURLException {
+        DefaultResourceRetriever resourceRetriever =  new FilteredResourceRetriever(
+                url -> "https".equals(url.getProtocol()));
+        RequestSettings requestSettings = new RequestSettings()
+                .withConnectTimeout(1000)
+                .withReadTimeout(2000)
+                .withUrlFilter(url -> url.getPort()==8443);
+        resourceRetriever.setRequestSettings(requestSettings);
 
-        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
-        resourceRetriever.setConnectTimeout(500);
-
-        Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
-                () -> resourceRetriever.getInputStreamByUrl(url)
-        );
-        Assertions.assertEquals("connect timed out", StringNormalizer.toLowerCase(e.getMessage()));
+        Assertions.assertFalse(resourceRetriever.getRequestSettings().getUrlFilter().test(
+                new URL("https://example.com")));
+        Assertions.assertFalse(resourceRetriever.getRequestSettings().getUrlFilter().test(
+                new URL("http://example.com")));
+        Assertions.assertFalse(resourceRetriever.getRequestSettings().getUrlFilter().test(
+                new URL("http://example.com:8443")));
+        Assertions.assertTrue(resourceRetriever.getRequestSettings().getUrlFilter().test(
+                new URL("https://example.com:8443")));
     }
 
     @Test
@@ -106,22 +131,134 @@ public class DefaultResourceRetrieverTest extends ExtendedITextTest {
         Assertions.assertEquals(1000, resourceRetriever.getResourceSizeByteLimit());
     }
 
+    // Android-Conversion-Skip-Block-Start (DEVSIX-6459 Some different random connect exceptions on Android)
     @Test
-    @LogMessages(messages = {
-            @LogMessage(
-                    messageTemplate = IoLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, count = 2)
-    })
     public void filterOutFilteredResourcesTest() throws IOException {
         URL exampleDomainPage = new File(SOURCE_FOLDER + "example-dom-page.html").toURI().toURL();
-        DefaultResourceRetriever resourceRetriever = new FilteredResourceRetriever();
+        DefaultResourceRetriever resourceRetriever = new FilteredResourceRetriever(url -> false);
         Assertions.assertFalse(resourceRetriever.urlFilter(exampleDomainPage));
 
-        Assertions.assertNull(resourceRetriever.getInputStreamByUrl(exampleDomainPage));
-        Assertions.assertNull(resourceRetriever.get(exampleDomainPage, new byte[0], new HashMap<>(0)));
+        com.itextpdf.io.exceptions.IOException ex = Assertions.assertThrows(
+                com.itextpdf.io.exceptions.IOException.class,
+                () -> resourceRetriever.getInputStreamByUrl(exampleDomainPage));
+        Assertions.assertEquals(
+                MessageFormatUtil.format(IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, exampleDomainPage.toString()),
+                ex.getMessage());
+        ex = Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class,
+                () -> resourceRetriever.get(exampleDomainPage, new byte[0], new HashMap<>(0)));
+        Assertions.assertEquals(
+                MessageFormatUtil.format(IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, exampleDomainPage.toString()),
+                ex.getMessage());
+    }
+
+
+    @Test
+    public void retrieveResourceReadTimeoutTest() {
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    try {
+                        //nothing to return here, just sleep to simulate a read timeout
+                        Thread.sleep(1000);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+        );
+        server.start();
+        URL url = server.getBaseUrl();
+        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
+        resourceRetriever.setReadTimeout(500);
+
+        Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
+                () -> resourceRetriever.getInputStreamByUrl(url)
+        );
+        Assertions.assertEquals("read timed out", StringNormalizer.toLowerCase(e.getMessage()));
     }
 
     @Test
-    // Android-Conversion-Ignore-Test DEVSIX-6459 Some different random connect exceptions on Android
+    public void retrieveResourceConnectTimeoutTest() throws IOException {
+        URL url = new URL("http://10.255.255.1/");
+
+        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
+        resourceRetriever.setConnectTimeout(500);
+
+        Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
+                () -> resourceRetriever.getInputStreamByUrl(url)
+        );
+        Assertions.assertEquals("connect timed out", StringNormalizer.toLowerCase(e.getMessage()));
+    }
+
+    @Test
+    public void redirectingFilterGetTest() {
+        server = new TestResourceServer(
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 1",
+                        "Location", "/redirected1.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 2",
+                        "Location", "/redirected2.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 3",
+                        "Location", "/redirected3.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 4",
+                        "Location", "/redirected4.xhtml",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createSimpleResponseHandler());
+        server.start();
+
+        URL url = server.getBaseUrl();
+        DefaultResourceRetriever resourceRetriever = new FilteredResourceRetriever(
+                uri ->
+                        !uri.getFile().endsWith("xhtml"));
+
+        com.itextpdf.io.exceptions.IOException ex = Assertions.assertThrows(
+                com.itextpdf.io.exceptions.IOException.class,
+                () -> resourceRetriever.get(url, new byte[0], new HashMap<>(0)));
+        Assertions.assertEquals(
+                MessageFormatUtil.format(IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT,
+                        url.toString() + "redirected4.xhtml"),ex.getMessage());
+    }
+
+    @Test
+    public void redirectingFilterGetInputStreamByUrlTest() {
+        server = new TestResourceServer(
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 1",
+                        "Location", "/redirected1.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 2",
+                        "Location", "/redirected2.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 3",
+                        "Location", "/redirected3.html",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createCustomResponseHandler(301,
+                        "redirected 4",
+                        "Location", "/redirected4.xhtml",
+                        "Content-Type", "text/html; charset=UTF-8"),
+                TestResourceServer.createSimpleResponseHandler());
+        server.start();
+
+        URL url = server.getBaseUrl();
+        DefaultResourceRetriever resourceRetriever = new FilteredResourceRetriever(
+                uri ->
+                        !uri.getFile().endsWith("xhtml"));
+
+        com.itextpdf.io.exceptions.IOException ex = Assertions.assertThrows(
+                com.itextpdf.io.exceptions.IOException.class,
+                () -> resourceRetriever.getInputStreamByUrl(url));
+        Assertions.assertEquals(
+                MessageFormatUtil.format(IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT,
+                        url.toString() + "redirected4.xhtml"),ex.getMessage());
+    }
+
+    @Test
     public void loadGetByteArrayByUrl() throws IOException {
         URL itextBlogPost = new File(SOURCE_FOLDER + "itext-blog-post.html").toURI().toURL();
         DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
@@ -131,48 +268,96 @@ public class DefaultResourceRetrieverTest extends ExtendedITextTest {
     }
 
     @Test
-    // Android-Conversion-Ignore-Test DEVSIX-6459 Some different random connect exceptions on Android
-    public void loadWithRequestAndMixedHeaders() throws IOException, InterruptedException {
-        TestResource thread = new TestResource();
-        thread.start();
-        while (!thread.isStarted() && !thread.isFailed()) {
-            Thread.sleep(250);
-        }
-        Assertions.assertNull(thread.getException());
-        Assertions.assertFalse(thread.failed);
-        URL url = new URL("http://127.0.0.1:" + thread.getPort() + "/");
+    public void loadWithRequestAndMixedHeadersTest() throws IOException {
+        Map<String, List<String>> headers = new HashMap<String, List<String>>();
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    r.getHeaders().forEach((k, v) -> headers.put(k, v));
+                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
+                }
+        );
+        server.start();
+        URL url = server.getBaseUrl();
         DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
         Map<String, String> defaultHeaders = new HashMap<>(3);
-        defaultHeaders.put("User-Agent","DEFAULT User Agent");
-        defaultHeaders.put("TEST-HEADER","DEFAULT test header");
+        defaultHeaders.put(HEADER_NAME_USER_AGENT, HEADER_VALUE_DEFAULT_USER_AGENT);
+        defaultHeaders.put(HEADER_NAME_TEST_HEADER, HEADER_VALUE_DEFAULT_TEST_HEADER);
         resourceRetriever.setRequestHeaders(defaultHeaders);
-        Map<String, String> getHeaders = Collections.singletonMap("User-Agent","TEST User Agent");
+        Map<String, String> getHeaders = Collections.singletonMap(HEADER_NAME_USER_AGENT, HEADER_VALUE_TEST_USER_AGENT);
         try {
             resourceRetriever.get(url, new byte[0], getHeaders);
         } catch (Exception e) {
             // exception is expected here, but we do not care
         }
-        while (thread.getException() == null && thread.getLastRequest() == null) {
-            Thread.sleep(100);
-        }
-        Assertions.assertNull(thread.getException());
-        Assertions.assertTrue(thread.getLastRequest().contains("User-Agent: TEST User Agent"));
-        Assertions.assertTrue(thread.getLastRequest().contains("TEST-HEADER: DEFAULT test header"));
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_USER_AGENT));
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_TEST_HEADER));
+        Assertions.assertEquals(HEADER_VALUE_TEST_USER_AGENT, headers.get(HEADER_NAME_USER_AGENT).get(0));
+        Assertions.assertEquals(HEADER_VALUE_DEFAULT_TEST_HEADER, headers.get(HEADER_NAME_TEST_HEADER).get(0));
     }
 
     @Test
-    // Android-Conversion-Ignore-Test DEVSIX-6459 Some different random connect exceptions on Android
-    public void userAgentTest() throws InterruptedException, MalformedURLException {
-        TestResource thread = new TestResource();
-        thread.start();
-        while (!thread.isStarted() && !thread.isFailed()) {
-            Thread.sleep(250);
-        }
-        Assertions.assertNull(thread.getException());
-        Assertions.assertFalse(thread.failed);
-        URL url = new URL("http://127.0.0.1:" + thread.getPort() + "/");
+    public void loadWithRequestGetHeadersTest() throws IOException {
+        Map<String, List<String>> headers = new HashMap<String, List<String>>();
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    r.getHeaders().forEach((k, v) -> headers.put(k, v));
+                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
+                }
+        );
+        server.start();
+        URL url = server.getBaseUrl();
         DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
-        Map<String, String> headers = Collections.singletonMap("User-Agent","TEST User Agent");
+        Map<String, String> getHeaders = Collections.singletonMap(HEADER_NAME_USER_AGENT, HEADER_VALUE_TEST_USER_AGENT);
+        try {
+            resourceRetriever.get(url, new byte[0], getHeaders);
+        } catch (Exception e) {
+            // exception is expected here, but we do not care
+        }
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_USER_AGENT));
+        Assertions.assertEquals(HEADER_VALUE_TEST_USER_AGENT, headers.get(HEADER_NAME_USER_AGENT).get(0));
+        }
+
+    @Test
+    public void loadWithPresetHeaderTest() throws IOException {
+        Map<String, List<String>> headers = new HashMap<String, List<String>>();
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    r.getHeaders().forEach((k, v) -> headers.put(k, v));
+                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
+                }
+        );
+        server.start();
+        URL url = server.getBaseUrl();
+        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
+        Map<String, String> defaultHeaders = new HashMap<>(3);
+        defaultHeaders.put(HEADER_NAME_USER_AGENT, HEADER_VALUE_DEFAULT_USER_AGENT);
+        defaultHeaders.put(HEADER_NAME_TEST_HEADER, HEADER_VALUE_DEFAULT_TEST_HEADER);
+        resourceRetriever.setRequestHeaders(defaultHeaders);
+        try {
+            resourceRetriever.get(url, new byte[0], null);
+        } catch (Exception e) {
+            // exception is expected here, but we do not care
+        }
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_USER_AGENT));
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_TEST_HEADER));
+        Assertions.assertEquals(HEADER_VALUE_DEFAULT_USER_AGENT, headers.get(HEADER_NAME_USER_AGENT).get(0));
+        Assertions.assertEquals(HEADER_VALUE_DEFAULT_TEST_HEADER, headers.get(HEADER_NAME_TEST_HEADER).get(0));
+    }
+
+    @Test
+    public void userAgentTest() {
+        Map<String, List<String>> capturedHeaders = new HashMap<String, List<String>>();
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    r.getHeaders().forEach((k, v) -> capturedHeaders.put(k, v));
+                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
+                }
+        );
+        server.start();
+
+        URL url = server.getBaseUrl();
+        DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever();
+        Map<String, String> headers = Collections.singletonMap(HEADER_NAME_USER_AGENT, HEADER_VALUE_TEST_USER_AGENT);
         resourceRetriever.setRequestHeaders(headers);
 
         try {
@@ -180,126 +365,25 @@ public class DefaultResourceRetrieverTest extends ExtendedITextTest {
         } catch (Exception e) {
             // exception is expected here, but we do not care
         }
-        while (thread.getException() == null && thread.getLastRequest() == null) {
-            Thread.sleep(100);
-        }
-        Assertions.assertNull(thread.getException());
-        Assertions.assertTrue(thread.getLastRequest().contains("User-Agent: TEST User Agent"));
+        Assertions.assertTrue(headers.containsKey(HEADER_NAME_USER_AGENT));
+        Assertions.assertEquals(HEADER_VALUE_TEST_USER_AGENT, capturedHeaders.get(HEADER_NAME_USER_AGENT).get(0));
     }
+    // Android-Conversion-Skip-Block-End (DEVSIX-6459 Some different random connect exceptions on Android)
+
 
 
     private static class FilteredResourceRetriever extends DefaultResourceRetriever {
+
+        private final Predicate<URL> urlFilter;
+
+        public FilteredResourceRetriever(Predicate<URL> urlFilter) {
+            super();
+            this.urlFilter = urlFilter;
+        }
+
         @Override
         public boolean urlFilter(URL url) {
-            return false; // Filter all resources
-        }
-    }
-
-
-    private static class TestResource extends Thread {
-
-        private final int responseWaitTime;
-        private volatile int port = 8000;
-        private volatile boolean started = false;
-        private volatile boolean failed = false;
-        private volatile String request;
-        private volatile Exception exception;
-
-        public TestResource(int responseWaitTime) {
-            this.responseWaitTime = responseWaitTime;
-        }
-
-        public TestResource() {
-            this.responseWaitTime = 0;
-        }
-
-        @Override
-        public void run() {
-            try {
-                startServer();
-            } catch (IOException | InterruptedException e) {
-                failed = true;
-                System.out.println("Error starting ServerSocket: " + e);
-                throw new RuntimeException(e);
-            }
-        }
-
-        public int getPort() {
-            return port;
-        }
-
-        public boolean isStarted() {
-            return started;
-        }
-
-        public boolean isFailed() {
-            return failed;
-        }
-
-        public String getLastRequest() {
-            return request;
-        }
-
-        public Exception getException() {
-            return exception;
-        }
-
-        private void startServer() throws IOException, InterruptedException {
-            int tryCount = 0;
-            while (!started) {
-                try (ServerSocket server = new ServerSocket(port, 10, InetAddress.getLoopbackAddress())) {
-                    tryCount++;
-                    started = true;
-                    server.setSoTimeout(20000);
-                    started = true;
-                    try (Socket clientSocket = server.accept()){
-                        if (responseWaitTime > 0) {
-                            Thread.sleep(responseWaitTime);
-                        }
-                        PrintWriter out = new PrintWriter(clientSocket.getOutputStream(), true);
-                        String response = "HTTP/1.1 OK OKrnContent-Type: text/html; charset=UTF-8rnrn" +
-                                "<!DOCTYPE html>\n" +
-                                "<html>\n" +
-                                "<body>\n" +
-                                "\n" +
-                                "</body>\n" +
-                                "</html>\n";
-                        out.print(response);
-                        out.flush();
-
-                        try {
-                            int attempt = 0;
-                            while (attempt < 10 && request == null){
-                                attempt++;
-                                if (clientSocket.getInputStream().available() > 0) {
-                                    byte[] buff = new byte[clientSocket.getInputStream().available()];
-                                    clientSocket.getInputStream().read(buff);
-                                    request = new String(buff, StandardCharsets.UTF_8);
-                                } else {
-                                    Thread.sleep(100);
-                                }
-                            }
-                            if (request == null) {
-                                exception = new IllegalStateException("No request data available");
-                            }
-                        } catch (Exception e) {
-                            exception = e;
-                            request = e.toString();
-                        }
-                    }
-                } catch (BindException ex) {
-                    if (tryCount > 100) {
-                        failed = true;
-                        exception = ex;
-                        throw ex;
-                    }
-                    port++;
-                } catch (Exception e) {
-                    failed = true;
-                    exception = e;
-                    throw e;
-                }
-            }
+            return urlFilter.test(url); // Filter all resources
         }
     }
 }

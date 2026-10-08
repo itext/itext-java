@@ -23,6 +23,8 @@
 package com.itextpdf.io.util;
 
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.resolver.resource.LimitedInputStream;
+import com.itextpdf.io.resolver.resource.RequestSettings;
 
 import java.io.BufferedOutputStream;
 import java.io.DataOutputStream;
@@ -33,20 +35,28 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map.Entry;
+import java.util.Set;
 import javax.net.ssl.HttpsURLConnection;
-import javax.net.ssl.SSLContext;
 
 /**
  * This file is a helper class for internal usage only.
  * Be aware that its API and functionality may be changed in future.
  */
 public final class UrlUtil {
-    private static final int DEFAULT_CONNECT_TIMEOUT = 300000;
-    private static final int DEFAULT_READ_TIMEOUT = 300000;
+    private static final String [] UNSAFE_HEADERS_FOR_REDIRECT = new String [] {
+            "Authorization", "Cookie", "Cookie2", "Host", "Proxy-Authorization", "Referer",
+            "Origin", "WWW-Authenticate"};
+    private static final String [] HEADERS_TO_REMOVE_FOR_REDIRECT_TO_GET = new String [] {
+            "Content-Encoding","Content-Language","Content-Location","Content-Type"};
+    private static final Set<Integer> REDIRECTION_STATUSSES =
+            new HashSet<>(Arrays.asList(301,302,303,307,308));
 
     private UrlUtil() {
     }
@@ -108,19 +118,6 @@ public final class UrlUtil {
     }
 
     /**
-     * Opens a stream for a URL.
-     *
-     * @param url the URL to open
-     *
-     * @return a stream for the URL's content
-     *
-     * @throws IOException if the URL cannot be opened
-     */
-    public static InputStream openStream(URL url) throws IOException {
-        return url.openStream();
-    }
-
-    /**
      * This method gets uri string from a file.
      *
      * @param filename a given filename
@@ -155,158 +152,194 @@ public final class UrlUtil {
      *
      * @throws IOException signals that an I/O exception has occurred
      */
-    public static InputStream getInputStreamOfFinalConnection(URL initialUrl) throws IOException {
-        return getInputStreamOfFinalConnection(initialUrl, DEFAULT_CONNECT_TIMEOUT,
-                DEFAULT_READ_TIMEOUT);
+    public static InputStream get(URL initialUrl) throws IOException {
+        return get(initialUrl, new RequestSettings());
     }
 
-    /**
+     /**
      * Gets the input stream of connection related to last redirected url. You should manually close input stream after
      * calling this method to not hold any open resources.
      *
-     * @param initialUrl     an initial URL
-     * @param connectTimeout a connect timeout in milliseconds
-     * @param readTimeout    a read timeout in milliseconds
+     * @param initialUrl an initial URL
+     * @param settings   the {@link RequestSettings} to use
      *
      * @return an input stream of connection related to the last redirected url
      *
      * @throws IOException signals that an I/O exception has occurred
      */
-    public static InputStream getInputStreamOfFinalConnection(URL initialUrl, int connectTimeout, int readTimeout)
-            throws IOException {
-        return getInputStreamOfFinalConnection(initialUrl, connectTimeout, readTimeout, null, null);
-    }
-
-    /**
-     * Gets the input stream of connection related to last redirected url. You should manually close input stream after
-     * calling this method to not hold any open resources.
-     *
-     * @param initialUrl     an initial URL
-     * @param connectTimeout a connect timeout in milliseconds
-     * @param readTimeout    a read timeout in milliseconds
-     * @param requestHeaders a set of custom request headers to set
-     *
-     * @return an input stream of connection related to the last redirected url
-     *
-     * @throws IOException signals that an I/O exception has occurred
-     */
-    public static InputStream getInputStreamOfFinalConnection(URL initialUrl, int connectTimeout, int readTimeout,
-            Map<String, String> requestHeaders)
-            throws IOException {
-        return getInputStreamOfFinalConnection(initialUrl, connectTimeout, readTimeout, null, requestHeaders);
-    }
-
-
-    /**
-     * Gets the input stream of connection related to last redirected url. You should manually close input stream after
-     * calling this method to not hold any open resources.
-     *
-     * @param initialUrl     an initial URL
-     * @param connectTimeout a connect timeout in milliseconds
-     * @param readTimeout    a read timeout in milliseconds
-     * @param sslContext     {@link SSLContext} to configure ssl connection
-     *
-     * @return an input stream of connection related to the last redirected url
-     *
-     * @throws IOException signals that an I/O exception has occurred
-     */
-    public static InputStream getInputStreamOfFinalConnection(URL initialUrl, int connectTimeout, int readTimeout,
-                                                              SSLContext sslContext) throws IOException {
-        return getInputStreamOfFinalConnection(initialUrl, connectTimeout, readTimeout, sslContext, null);
-    }
-
-    /**
-     * Gets the input stream of connection related to last redirected url. You should manually close input stream after
-     * calling this method to not hold any open resources.
-     *
-     * @param initialUrl     an initial URL
-     * @param connectTimeout a connect timeout in milliseconds
-     * @param readTimeout    a read timeout in milliseconds
-     * @param sslContext     {@link SSLContext} to configure ssl connection
-     * @param requestHeaders a set of custom request headers to set
-     *
-     * @return an input stream of connection related to the last redirected url
-     *
-     * @throws IOException signals that an I/O exception has occurred
-     */
-    public static InputStream getInputStreamOfFinalConnection(URL initialUrl, int connectTimeout, int readTimeout,
-            SSLContext sslContext, Map<String, String> requestHeaders) throws IOException {
+    public static InputStream get(URL initialUrl, RequestSettings settings) throws IOException {
         final URLConnection finalConnection =
-                getFinalConnection(initialUrl, connectTimeout, readTimeout, sslContext, requestHeaders);
-        return finalConnection.getInputStream();
+                getFinalConnection(initialUrl, settings);
+        if (finalConnection == null) {
+            return null;
+        }
+        return new LimitedInputStream(finalConnection.getInputStream(),
+                settings.getResourceSizeByteLimit());
+
     }
 
     /**
-     * Gets the {@link InputStream} with the data from a provided URL by instantiating an HTTP connection to the URL.
+     * This method removes private sensitive information from the URL, such as username, password and querystring.
      *
-     * @param url            a URL to connect to
-     * @param request        data to send to the URL
-     * @param headers        HTTP headers to set for the outgoing connection
-     * @param connectTimeout a connect timeout in milliseconds
-     * @param readTimeout    a read timeout in milliseconds
+     * @param url the URL to sanitize
      *
-     * @return the input stream with the retrieved data
+     * @return the sanitized URL string
+     *
+     * @throws MalformedURLException If a protocol handler for the URL could not be found,
+     * or if some other error occurred while constructing the URL
+     */
+    public static String sanitizeUrl(URL url) throws MalformedURLException {
+        return new URL(url.getProtocol(),
+                url.getHost(), url.getPort(), url.getPath()).toString();
+    }
+
+
+    /**
+     * Gets the connection related to the last redirected url. You should close connection manually after calling
+     * this method, to not hold any open resources.
+     *
+     * @param initialUrl an initial URL
+     * @param settings   the {@link RequestSettings} to use
+     *
+     * @return connection related to the last redirected url
      *
      * @throws IOException signals that an I/O exception has occurred
      */
-    public static InputStream get(URL url, byte[] request, Map<String, String> headers,
-            int connectTimeout, int readTimeout) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        for (Map.Entry<String, String> header : headers.entrySet()) {
-            connection.setRequestProperty(header.getKey(), header.getValue());
-        }
-        connection.setDoOutput(true);
-        connection.setConnectTimeout(connectTimeout);
-        connection.setReadTimeout(readTimeout);
-        OutputStream out = connection.getOutputStream();
-        DataOutputStream dataOut = new DataOutputStream(new BufferedOutputStream(out));
-        dataOut.write(request);
-        dataOut.flush();
-        dataOut.close();
-        if (connection.getResponseCode() / 100 != 2) {
-            throw new com.itextpdf.io.exceptions.IOException(IoExceptionMessageConstant.INVALID_HTTP_RESPONSE)
-                    .setMessageParams(connection.getResponseCode());
-        }
-        return connection.getInputStream();
-    }
-
-            /**
-         * Gets the connection related to the last redirected url. You should close connection manually after calling
-         * this method, to not hold any open resources.
-         *
-         * @param initialUrl     an initial URL
-         * @param connectTimeout a connect timeout in milliseconds
-         * @param readTimeout    a read timeout in milliseconds
-         * @param requestHeaders a set of custom request headers to set
-         *
-         * @return connection related to the last redirected url
-         *
-         * @throws IOException signals that an I/O exception has occurred
-         */
-    static URLConnection getFinalConnection(URL initialUrl, int connectTimeout, int readTimeout,
-                                            SSLContext sslContext,
-                                            Map<String, String> requestHeaders) throws IOException {
+    static URLConnection getFinalConnection(URL initialUrl, RequestSettings settings) throws IOException {
+        RequestSettings updatedSettings = new RequestSettings(settings);
         URL nextUrl = initialUrl;
         URLConnection connection = null;
+        int redirectionCount = 0;
         while (nextUrl != null) {
+            if (!updatedSettings.getUrlFilter().test(nextUrl)) {
+                String urlToLog = sanitizeUrl(nextUrl);
+                throw new com.itextpdf.io.exceptions.IOException(
+                        IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT)
+                        .setMessageParams(urlToLog);
+            }
             connection = nextUrl.openConnection();
-            if (requestHeaders != null) {
-                for(Entry<String, String> header : requestHeaders.entrySet()) {
-                    connection.setRequestProperty(header.getKey(), header.getValue());
+            applySettingsToConnection(updatedSettings, connection);
+            connection.connect();
+
+            if (connection instanceof HttpURLConnection) {
+                int responseCode = ((HttpURLConnection) connection).getResponseCode();
+                if (REDIRECTION_STATUSSES.contains(responseCode)) {
+                    try {
+                        final String location = connection.getHeaderField("Location");
+                        if (location == null || location.isEmpty()) {
+                            throw new com.itextpdf.io.exceptions.IOException(
+                                    IoExceptionMessageConstant.MISSING_REDIRECT_LOCATION)
+                                    .setMessageParams(sanitizeUrl(nextUrl));
+                        }
+                        URL previous = nextUrl;
+                        redirectionCount++;
+                        nextUrl = nextUrl.toURI().resolve(location).toURL();
+                        connection.getInputStream().close();
+                        if (redirectionCount > updatedSettings.getMaxRedirects()) {
+                            throw new com.itextpdf.io.exceptions.IOException(
+                                    IoExceptionMessageConstant.REDIRECT_ITERATION_LIMIT_REACHED)
+                                    .setMessageParams(updatedSettings.getMaxRedirects(),
+                                            sanitizeUrl(initialUrl));
+                        }
+                        if (!updatedSettings.getRedirectFilter().test(previous, nextUrl)) {
+                            throw new com.itextpdf.io.exceptions.IOException(
+                                    updatedSettings.getRedirectMessageFunction().apply(previous, nextUrl));
+                        }
+                        handleSettingsForRedirection(updatedSettings, previous, nextUrl, responseCode);
+                    } catch (URISyntaxException | MalformedURLException e) {
+                        throw new com.itextpdf.io.exceptions.IOException(e);
+                    }
+                } else {
+                    if (responseCode / 100 != 2) {
+                        throw new com.itextpdf.io.exceptions.IOException(
+                                IoExceptionMessageConstant.INVALID_HTTP_RESPONSE)
+                                .setMessageParams(responseCode);
+                    }
+                    nextUrl = null;
                 }
-            }
-            if (sslContext != null && connection instanceof HttpsURLConnection) {
-                ((HttpsURLConnection) connection).setSSLSocketFactory(sslContext.getSocketFactory());
-            }
-            connection.setConnectTimeout(connectTimeout);
-            connection.setReadTimeout(readTimeout);
-            final String location = connection.getHeaderField("location");
-            nextUrl = location == null ? null : new URL(location);
-            if (nextUrl != null) {
-                // close input stream deliberately to close the handle which is created during getHeaderField invocation
-                connection.getInputStream().close();
+
+            } else {
+                nextUrl = null;
             }
         }
         return connection;
+    }
+
+    static boolean isSameSite(URL previous, URL nextUrl) {
+        // Get hosts - if either is null, they're not the same site
+        String previousHost = previous.getHost();
+        String nextHost = nextUrl.getHost();
+        if (previousHost == null || nextHost == null || !previousHost.equalsIgnoreCase(nextHost)) {
+            return false;
+        }
+
+        // Get effective ports (handling -1 for default ports)
+        int previousPort = previous.getPort();
+        int nextPort = nextUrl.getPort();
+
+        // Normalize default ports based on protocol
+        if (previousPort == -1) {
+            previousPort = previous.getDefaultPort();
+        }
+        if (nextPort == -1) {
+            nextPort = previous.getDefaultPort();
+        }
+
+        // Ports must match and protocols must match for same site
+        return (previousPort == nextPort && previous.getProtocol().equalsIgnoreCase(nextUrl.getProtocol()));
+    }
+
+    private static void handleSettingsForRedirection(RequestSettings settings, URL previous, URL nextUrl,
+            int httpStatusCode) {
+        if (httpStatusCode < 307) {
+            settings.withRequestContent(null);
+            removeHeaders(settings, HEADERS_TO_REMOVE_FOR_REDIRECT_TO_GET);
+        }
+        if (isSameSite(previous, nextUrl)) {
+            return;
+        }
+        removeHeaders(settings, UNSAFE_HEADERS_FOR_REDIRECT);
+    }
+
+    private static void removeHeaders(RequestSettings settings, String[] headersToRemoveForRedirectToGet) {
+        ArrayList<String> toRemove = new ArrayList<String>();
+        for (String header : settings.getRequestHeaders().keySet()) {
+            for (String headerToRemove : headersToRemoveForRedirectToGet) {
+                if (header.equalsIgnoreCase(headerToRemove)) {
+                    toRemove.add(header);
+                }
+            }
+        }
+        for (String header : toRemove) {
+            settings.getRequestHeaders().remove(header);
+        }
+    }
+
+    private static void applySettingsToConnection(RequestSettings settings,
+            URLConnection connection)
+            throws IOException {
+
+        for (Entry<String, String> header : settings.getRequestHeaders().entrySet()) {
+            connection.setRequestProperty(header.getKey(), header.getValue());
+        }
+
+        connection.setConnectTimeout(settings.getConnectTimeout());
+        connection.setReadTimeout(settings.getReadTimeout());
+
+        if (connection instanceof HttpURLConnection) {
+            HttpURLConnection httpConnection = ((HttpURLConnection) connection);
+            httpConnection.setInstanceFollowRedirects(false);
+            if (settings.getSslContext() != null && connection instanceof HttpsURLConnection) {
+                ((HttpsURLConnection) connection).setSSLSocketFactory(settings.getSslContext().getSocketFactory());
+            }
+            if (settings.getRequestContent() != null && settings.getRequestContent().length > 0) {
+                connection.setDoOutput(true);
+                OutputStream out = connection.getOutputStream();
+                DataOutputStream dataOut = new DataOutputStream(new BufferedOutputStream(out));
+                dataOut.write(settings.getRequestContent());
+                dataOut.flush();
+                dataOut.close();
+            }
+        }
     }
 }

@@ -148,7 +148,12 @@
             <file path="com/itextpdf/io/exceptions/ExceptionUtil.java"/>
             <file path="com/itextpdf/io/util/TextUtil.java"/>
             <file path="com/itextpdf/io/util/FilterUtil.java"/>
-            <file path="com/itextpdf/io/util/UrlUtil.java"/>
+            <fileset reason="SSL handling tests">
+                <file path="com/itextpdf/io/util/RequestSettingsManuallyPortedTest.java"/>
+            </fileset>
+            <fileset reason="http and https connections are different in Java and .NET, so the logic of this class is not required in .NET">
+                <file path="com/itextpdf/io/util/UrlUtil.java"/>
+            </fileset>
             <fileset reason="Logic for xml parsers creation is not required in .net">
                 <file path="com/itextpdf/io/util/XmlUtil.java"/>
                 <file path="com/itextpdf/io/util/XmlUtilTest.java"/>
@@ -614,7 +619,8 @@
                 <file path="com/itextpdf/styledxmlparser/resolver/resource/UriResolverTest.java" />
                 <file path="com/itextpdf/styledxmlparser/resolver/resource/ResourceResolverTest.java" />
             </fileset>
-            <fileset reason="This test uses threads and sockets which are not autoportable">
+            <fileset reason="This test tool">
+                <file path="com/itextpdf/io/util/TestResourceServer.java" />
                 <file path="com/itextpdf/styledxmlparser/resolver/resource/DefaultResourceRetrieverTest.java" />
                 <file path="com/itextpdf/io/resolver/resource/DefaultResourceRetrieverTest.java" />
             </fileset>

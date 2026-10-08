@@ -24,12 +24,11 @@ package com.itextpdf.io.resolver.resource;
 
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.commons.utils.MessageFormatUtil;
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.exceptions.ReadingByteLimitException;
-import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.io.util.StreamUtil;
 import com.itextpdf.io.util.UrlUtil;
 
-import java.util.HashMap;
 import java.util.Map;
 
 import java.io.IOException;
@@ -41,22 +40,18 @@ import java.net.URL;
  * on the size of retrieved resources using input stream with a limit on the number of bytes read.
  */
 public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
-    private static final LazyLogger LOGGER = new LazyLogger(DefaultResourceRetriever.class);
     private static final int DEFAULT_CONNECT_TIMEOUT = 300_000;
     private static final int DEFAULT_READ_TIMEOUT = 300_000;
-    private long resourceSizeByteLimit;
-    private int connectTimeout;
-    private int readTimeout;
-    private Map<String, String> requestHeaders;
+    private RequestSettings requestSettings;
 
     /**
      * Creates a new {@link DefaultResourceRetriever} instance.
-     * The limit on the size of retrieved resources is by default equal to {@link Long#MAX_VALUE} bytes.
      */
     public DefaultResourceRetriever() {
-        resourceSizeByteLimit = Long.MAX_VALUE;
-        connectTimeout = DEFAULT_CONNECT_TIMEOUT;
-        readTimeout = DEFAULT_READ_TIMEOUT;
+        requestSettings =  new RequestSettings()
+                .withConnectTimeout(DEFAULT_CONNECT_TIMEOUT)
+                .withReadTimeout(DEFAULT_READ_TIMEOUT)
+                .withUrlFilter( u -> urlFilter(u));
     }
 
     /**
@@ -65,9 +60,11 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      * The resourceSizeByteLimit is used to create input stream with a limit on the number of bytes read.
      *
      * @return the resource size byte limit
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code getResourceSizeByteLimit()} instead.
      */
+    @Deprecated
     public long getResourceSizeByteLimit() {
-        return resourceSizeByteLimit;
+        return requestSettings.getResourceSizeByteLimit();
     }
 
     /**
@@ -77,9 +74,11 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      *
      * @param resourceSizeByteLimit the resource size byte limit
      * @return the {@link IResourceRetriever} instance
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code withResourceSizeByteLimit()} instead.
      */
+    @Deprecated
     public IResourceRetriever setResourceSizeByteLimit(long resourceSizeByteLimit) {
-        this.resourceSizeByteLimit = resourceSizeByteLimit;
+        requestSettings.withResourceSizeByteLimit(resourceSizeByteLimit);
         return this;
     }
 
@@ -89,9 +88,12 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      * The connect timeout is used to create input stream with a limited time to establish connection to resource.
      *
      * @return the connect timeout in milliseconds
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code getConnectTimeout()} instead.
      */
+    @Deprecated
     public int getConnectTimeout() {
-        return connectTimeout;
+        return requestSettings.getConnectTimeout();
     }
 
     /**
@@ -101,9 +103,12 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      *
      * @param connectTimeout the connect timeout in milliseconds
      * @return the {@link IResourceRetriever} instance
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code withConnectTimeout()} instead.
      */
+    @Deprecated
     public IResourceRetriever setConnectTimeout(int connectTimeout) {
-        this.connectTimeout = connectTimeout;
+        requestSettings.withConnectTimeout(connectTimeout);
         return this;
     }
 
@@ -111,18 +116,25 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      * Gets the request headers to use in the request.
      *
      * @return the request headers to use in the request
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code getRequestHeaders()} instead.
      */
+    @Deprecated
     public Map<String, String> getRequestHeaders() {
-        return requestHeaders;
+        return requestSettings.getRequestHeaders();
     }
 
     /**
      * Sets the request headers to use in the request.
      *
      * @param headers the request headers to use in the request
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code withRequestHeaders()}
+     *  or {@code withRequestHeader()} instead.
      */
+    @Deprecated
     public void setRequestHeaders(Map<String, String> headers) {
-        this.requestHeaders = headers;
+        requestSettings.withRequestHeaders(headers);
     }
 
     /**
@@ -131,9 +143,12 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      * The read timeout is used to create input stream with a limited time to receive data from resource.
      *
      * @return the read timeout in milliseconds
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code getReadTimeout()} instead.
      */
+    @Deprecated
     public int getReadTimeout() {
-        return readTimeout;
+        return requestSettings.getReadTimeout();
     }
 
     /**
@@ -144,10 +159,34 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      * @param readTimeout the read timeout in milliseconds
      *
      * @return the {@link IResourceRetriever} instance
+     *
+     * @deprecated Use {@link #getRequestSettings()} and then call {@code withReadTimeout()} instead.
      */
+    @Deprecated
     public IResourceRetriever setReadTimeout(int readTimeout) {
-        this.readTimeout = readTimeout;
+        requestSettings.withReadTimeout(readTimeout);
         return this;
+    }
+
+    /**
+     * Gets the {@link RequestSettings} settings to be used in calls.
+     *
+     * @return the {@link RequestSettings} settings
+     */
+    public RequestSettings getRequestSettings() {
+        return requestSettings;
+    }
+
+    /**
+     * Sets the {@link RequestSettings} settings to be used in calls.
+     * Replaces the current settings with the provided ones.
+     *
+     * @param requestSettings the {@link RequestSettings} settings
+     */
+    public void setRequestSettings(RequestSettings requestSettings) {
+        final java.util.function.Predicate<URL> requestedUrlFilter = requestSettings.getUrlFilter();
+        this.requestSettings = new RequestSettings(requestSettings)
+                .withUrlFilter(u -> urlFilter(u) && requestedUrlFilter.test(u));
     }
 
     /**
@@ -155,13 +194,7 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      */
     @Override
     public InputStream getInputStreamByUrl(URL url) throws IOException {
-        if (urlFilter(url)) {
-            return new LimitedInputStream(UrlUtil
-                    .getInputStreamOfFinalConnection(url, connectTimeout, readTimeout, requestHeaders),
-                    resourceSizeByteLimit);
-        }
-        LOGGER.warn(() -> MessageFormatUtil.format(IoLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, url));
-        return null;
+        return UrlUtil.get(url, requestSettings);
     }
 
     /**
@@ -175,10 +208,9 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
             }
             return null;
         } catch (ReadingByteLimitException ex) {
-            LOGGER.warn(() -> MessageFormatUtil.format(
-                    IoLogMessageConstant.UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT,
-                    url, resourceSizeByteLimit));
-            return null;
+            throw new IOException(MessageFormatUtil.format(
+                    IoExceptionMessageConstant.UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT,
+                    url, requestSettings.getResourceSizeByteLimit()), ex);
         }
     }
 
@@ -187,19 +219,12 @@ public class DefaultResourceRetriever implements IAdvancedResourceRetriever {
      */
     @Override
     public InputStream get(URL url, byte[] request, Map<String, String> headers) throws IOException {
-        HashMap<String, String> finalHeaders = new HashMap<String, String>();
-        if (requestHeaders != null) {
-            finalHeaders.putAll(requestHeaders);
-        }
+        RequestSettings finalRequestSettings = new RequestSettings(requestSettings)
+                .withRequestContent(request);
         if (headers != null) {
-            finalHeaders.putAll(headers);
+            finalRequestSettings.getRequestHeaders().putAll(headers);
         }
-        if (urlFilter(url)) {
-            return new LimitedInputStream(UrlUtil.get(url, request, finalHeaders, connectTimeout, readTimeout),
-                    resourceSizeByteLimit);
-        }
-        LOGGER.warn(() -> MessageFormatUtil.format(IoLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, url));
-        return null;
+        return UrlUtil.get(url, finalRequestSettings);
     }
 
     /**

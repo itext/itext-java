@@ -104,36 +104,36 @@ public class PdfCanvasInlineImagesTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
         PdfCanvas canvas = new PdfCanvas(page);
 
-        InputStream stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "Desert.jpg"));
+        InputStream stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "Desert.jpg"));
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle( 36, 700, 100, 75), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "bulb.gif"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "bulb.gif"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle(36, 600, 100, 100), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "smpl.bmp"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "smpl.bmp"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle(36, 500, 100, 100), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "itext.png"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "itext.png"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle(36, 460, 100, 14.16f), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "0047478.jpg"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "0047478.jpg"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle(36, 300, 100, 141.41f), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "bee.jp2"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "bee.jp2"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         canvas.addImageFittedIntoRectangle(ImageDataFactory.create(baos.toByteArray()), new Rectangle(36, 200, 60, 76.34f), true);
-        stream = UrlUtil.openStream(UrlUtil.toURL(sourceFolder + "amb.jb2"));
+        stream = UrlUtil.get(UrlUtil.toURL(sourceFolder + "amb.jb2"));
 
         baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);

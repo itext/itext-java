@@ -957,7 +957,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        InputStream stream = UrlUtil.openStream(UrlUtil.toURL(SOURCE_FOLDER + "example2.wmf"));
+        InputStream stream = UrlUtil.get(UrlUtil.toURL(SOURCE_FOLDER + "example2.wmf"));
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
         ImageData img = new WmfImageData(baos.toByteArray());
