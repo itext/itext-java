@@ -25,14 +25,6 @@ package com.itextpdf.styledxmlparser.node.impl.jsoup;
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.styledxmlparser.IXmlParser;
-import com.itextpdf.styledxmlparser.jsoup.Jsoup;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Comment;
-import com.itextpdf.styledxmlparser.jsoup.nodes.DataNode;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Document;
-import com.itextpdf.styledxmlparser.jsoup.nodes.DocumentType;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Node;
-import com.itextpdf.styledxmlparser.jsoup.nodes.TextNode;
 import com.itextpdf.styledxmlparser.node.IDocumentNode;
 import com.itextpdf.styledxmlparser.node.INode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDataNode;
@@ -40,9 +32,22 @@ import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDocumentNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDocumentTypeNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupTextNode;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Comment;
+import org.jsoup.nodes.DataNode;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.DocumentType;
+import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
+import org.jsoup.parser.Parser;
+import org.jsoup.parser.Tag;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PushbackInputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Class that uses JSoup to parse HTML.
@@ -60,7 +65,13 @@ public class JsoupHtmlParser implements IXmlParser {
         // Based on some brief investigations, it seems that Jsoup uses baseUri for resolving relative uri's into absolute
         // on user demand. We perform such resolving in ResourceResolver class, therefore it is not needed here.
         String baseUri = "";
-        Document doc = Jsoup.parse(htmlStream, charset, baseUri);
+        Parser parser = Parser.htmlParser();
+        PushbackInputStream pbHtmlStream = new PushbackInputStream(htmlStream, 50);
+        if (isXml(pbHtmlStream, charset)) {
+            // Workaround for https://github.com/jhy/jsoup/releases#release-jsoup-1.20.1 in case of xhtml or xht files.
+            parser.tagSet().onNewTag(tag -> tag.set(Tag.SelfClose));
+        }
+        Document doc = Jsoup.parse(pbHtmlStream, charset, baseUri, parser);
         INode result = wrapJsoupHierarchy(doc);
         if (result instanceof IDocumentNode) {
             return (IDocumentNode) result;
@@ -74,7 +85,14 @@ public class JsoupHtmlParser implements IXmlParser {
      */
     @Override
     public IDocumentNode parse(String html) {
-        Document doc = Jsoup.parse(html);
+        // Workaround for jsoup bug (which is fixed for input stream).
+        String fixedHtml = html.replace("\uFEFF", "");
+        Parser parser = Parser.htmlParser();
+        if (isXml(fixedHtml)) {
+            // Workaround for https://github.com/jhy/jsoup/releases#release-jsoup-1.20.1 in case of xhtml or xht files.
+            parser.tagSet().onNewTag(tag -> tag.set(Tag.SelfClose));
+        }
+        Document doc = Jsoup.parse(fixedHtml, parser);
         INode result = wrapJsoupHierarchy(doc);
         if (result instanceof IDocumentNode) {
             return (IDocumentNode) result;
@@ -83,16 +101,44 @@ public class JsoupHtmlParser implements IXmlParser {
         }
     }
 
+    private static boolean isXml(PushbackInputStream htmlStream, String charset) {
+        byte[] headerBytes = new byte[50];
+        int bytesRead;
+        try {
+            bytesRead = htmlStream.read(headerBytes);
+        } catch (IOException e) {
+            return false;
+        }
+
+        Charset headerCharset = charset != null ? Charset.forName(charset) : StandardCharsets.UTF_8;
+        String header = new String(headerBytes, 0, Math.max(bytesRead, 0), headerCharset).trim();
+        boolean isXml = isXml(header);
+
+        try {
+            if (bytesRead > 0) {
+                htmlStream.unread(headerBytes, 0, bytesRead);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e.toString(), e);
+        }
+        return isXml;
+    }
+
+    private static boolean isXml(String header) {
+        return header.startsWith("<?xml") || header.startsWith("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML");
+    }
+
     /**
      * Wraps JSoup nodes into pdfHTML {@link INode} classes.
      *
      * @param jsoupNode the JSoup node instance
+     *
      * @return the {@link INode} instance
      */
     private INode wrapJsoupHierarchy(Node jsoupNode) {
         INode resultNode = null;
         if (jsoupNode instanceof Document) {
-            resultNode = new JsoupDocumentNode((Document) jsoupNode) ;
+            resultNode = new JsoupDocumentNode((Document) jsoupNode);
         } else if (jsoupNode instanceof TextNode) {
             resultNode = new JsoupTextNode((TextNode) jsoupNode);
         } else if (jsoupNode instanceof Element) {

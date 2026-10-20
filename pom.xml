@@ -101,6 +101,7 @@
     <!-- At the same time we use this dependency only in test scope and for pdftest (which is not shipped). -->
     <logback.version>1.3.16</logback.version>
     <jackson.core.version>2.23.1</jackson.core.version>
+    <jsoup.version>1.23.2</jsoup.version>
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>
     <maven.compiler.plugin.version>3.8.0</maven.compiler.plugin.version>
@@ -631,6 +632,8 @@
                   <excludeModule>bouncy-castle-adapter</excludeModule>
                   <excludeModule>bouncy-castle-connector</excludeModule>
                   <excludeModule>bouncy-castle-fips-adapter</excludeModule>
+                  <!-- TODO DEVSIX-10218 Include styled-xml-parser after 9.9.0 iText Release -->
+                  <excludeModule>styled-xml-parser</excludeModule>
                   <excludeModule>pdftest</excludeModule>
                 </excludeModules>
               </parameter>

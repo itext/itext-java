@@ -22,8 +22,8 @@
  */
 package com.itextpdf.svg.renderers;
 
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
-import com.itextpdf.styledxmlparser.jsoup.parser.Tag;
+import org.jsoup.nodes.Element;
+import org.jsoup.parser.Tag;
 import com.itextpdf.styledxmlparser.node.IElementNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
 import com.itextpdf.svg.dummy.factories.DummySvgNodeFactory;

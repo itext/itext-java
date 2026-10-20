@@ -22,9 +22,8 @@
  */
 package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
-
-import com.itextpdf.styledxmlparser.jsoup.nodes.Attribute;
 import com.itextpdf.styledxmlparser.node.IAttribute;
+import org.jsoup.nodes.Attribute;
 
 /**
  * Implementation of the {@link IAttribute} interface; wrapper for the JSoup {@link Attribute} class.

@@ -34,7 +34,7 @@ import com.itextpdf.styledxmlparser.node.impl.jsoup.JsoupHtmlParser;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDocumentNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
 import com.itextpdf.test.ExtendedITextTest;
-import java.io.FileInputStream;
+
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;

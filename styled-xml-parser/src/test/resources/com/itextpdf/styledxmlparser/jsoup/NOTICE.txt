@@ -1,1 +1,0 @@
-The files in this folder are part of jsoup, see NOTICE.txt in the root of the repository. They may contain modifications beyond the original version.

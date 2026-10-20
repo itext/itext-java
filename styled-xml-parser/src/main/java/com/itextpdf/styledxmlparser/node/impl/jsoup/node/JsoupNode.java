@@ -24,8 +24,8 @@ package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.styledxmlparser.logs.StyledXmlParserLogMessageConstant;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Node;
 import com.itextpdf.styledxmlparser.node.INode;
+import org.jsoup.nodes.Node;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,7 +43,7 @@ public class JsoupNode implements INode {
 
     /** The child nodes. */
     private List<INode> childNodes = new ArrayList<>();
-    
+
     /** The parent node. */
     INode parentNode;
 

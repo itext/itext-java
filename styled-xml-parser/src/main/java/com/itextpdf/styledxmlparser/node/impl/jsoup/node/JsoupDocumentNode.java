@@ -22,9 +22,8 @@
  */
 package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
-
-import com.itextpdf.styledxmlparser.jsoup.nodes.Document;
 import com.itextpdf.styledxmlparser.node.IDocumentNode;
+import org.jsoup.nodes.Document;
 
 /**
  * Implementation of the {@link IDocumentNode} interface; wrapper for the JSoup {@link Document} class.

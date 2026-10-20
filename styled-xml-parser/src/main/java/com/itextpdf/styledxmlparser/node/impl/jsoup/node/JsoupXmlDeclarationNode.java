@@ -22,9 +22,9 @@
  */
 package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
-import com.itextpdf.styledxmlparser.jsoup.nodes.XmlDeclaration;
 import com.itextpdf.styledxmlparser.node.IAttributes;
 import com.itextpdf.styledxmlparser.node.IXmlDeclarationNode;
+import org.jsoup.nodes.XmlDeclaration;
 
 /**
  * Implementation of the {@link IXmlDeclarationNode} interface; wrapper for the JSoup {@link XmlDeclaration} class.

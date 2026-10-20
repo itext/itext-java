@@ -25,31 +25,31 @@ package com.itextpdf.styledxmlparser.node.impl.jsoup;
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.styledxmlparser.IXmlParser;
-import com.itextpdf.styledxmlparser.jsoup.Jsoup;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Comment;
-import com.itextpdf.styledxmlparser.jsoup.nodes.DataNode;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Document;
-import com.itextpdf.styledxmlparser.jsoup.nodes.DocumentType;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Node;
-import com.itextpdf.styledxmlparser.jsoup.nodes.TextNode;
-import com.itextpdf.styledxmlparser.jsoup.nodes.XmlDeclaration;
-import com.itextpdf.styledxmlparser.jsoup.parser.Parser;
 import com.itextpdf.styledxmlparser.logs.StyledXmlParserLogMessageConstant;
 import com.itextpdf.styledxmlparser.node.IDocumentNode;
 import com.itextpdf.styledxmlparser.node.INode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDataNode;
-import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupXmlDeclarationNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDocumentNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupDocumentTypeNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupTextNode;
+import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupXmlDeclarationNode;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Comment;
+import org.jsoup.nodes.DataNode;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.DocumentType;
+import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
+import org.jsoup.nodes.XmlDeclaration;
+import org.jsoup.parser.Parser;
 
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * Class that uses JSoup to parse HTML.
+ * Class that uses JSoup to parse XML.
  */
 public class JsoupXmlParser implements IXmlParser {
 
@@ -91,12 +91,13 @@ public class JsoupXmlParser implements IXmlParser {
      * Wraps JSoup nodes into pdfHTML {@link INode} classes.
      *
      * @param jsoupNode the JSoup node instance
+     *
      * @return the {@link INode} instance
      */
     private INode wrapJsoupHierarchy(Node jsoupNode) {
         INode resultNode = null;
         if (jsoupNode instanceof Document) {
-            resultNode = new JsoupDocumentNode((Document) jsoupNode) ;
+            resultNode = new JsoupDocumentNode((Document) jsoupNode);
         } else if (jsoupNode instanceof TextNode) {
             resultNode = new JsoupTextNode((TextNode) jsoupNode);
         } else if (jsoupNode instanceof Element) {

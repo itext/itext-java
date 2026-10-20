@@ -23,8 +23,6 @@
 package com.itextpdf.svg.css;
 
 import com.itextpdf.styledxmlparser.css.ICssResolver;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
-import com.itextpdf.styledxmlparser.jsoup.parser.Tag;
 import com.itextpdf.styledxmlparser.node.INode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
 import com.itextpdf.svg.SvgConstants;
@@ -34,13 +32,14 @@ import com.itextpdf.svg.dummy.sdk.ExceptionInputStream;
 import com.itextpdf.svg.processors.impl.SvgConverterProperties;
 import com.itextpdf.svg.processors.impl.SvgProcessorContext;
 import com.itextpdf.test.ExtendedITextTest;
+import org.jsoup.nodes.Element;
+import org.jsoup.parser.Tag;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Map;
-
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
 
 @org.junit.jupiter.api.Tag("UnitTest")
 public class DefaultStylesTest extends ExtendedITextTest {
@@ -99,6 +98,6 @@ public class DefaultStylesTest extends ExtendedITextTest {
     @Test
     public void emptyStylesFallbackTest() throws IOException {
         Assertions.assertThrows(IOException.class, () -> new SvgStyleResolver(new ExceptionInputStream(),
-                        new SvgProcessorContext(new SvgConverterProperties())));
+                new SvgProcessorContext(new SvgConverterProperties())));
     }
 }

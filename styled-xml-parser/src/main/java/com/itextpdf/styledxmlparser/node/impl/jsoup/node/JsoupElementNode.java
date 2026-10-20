@@ -23,10 +23,10 @@
 package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
 import com.itextpdf.styledxmlparser.CommonAttributeConstants;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
 import com.itextpdf.styledxmlparser.node.IAttributes;
 import com.itextpdf.styledxmlparser.node.IElementNode;
 import com.itextpdf.styledxmlparser.node.INode;
+import org.jsoup.nodes.Element;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,16 +39,16 @@ public class JsoupElementNode extends JsoupNode implements IElementNode {
 
     /** The JSoup element. */
     private final Element element;
-    
+
     /** The attributes. */
     private final IAttributes attributes;
-    
+
     /** The resolved styles. */
     private Map<String, String> elementResolvedStyles;
-    
+
     /** The custom default styles. */
     private List<Map<String, String>> customDefaultStyles;
-    
+
     /** The language. */
     private String lang = null;
     private boolean langRetrieved = false;

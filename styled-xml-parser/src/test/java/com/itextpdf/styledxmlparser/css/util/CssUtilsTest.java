@@ -26,8 +26,6 @@ import com.itextpdf.layout.properties.BlendMode;
 import com.itextpdf.styledxmlparser.CommonAttributeConstants;
 import com.itextpdf.styledxmlparser.css.CommonCssConstants;
 import com.itextpdf.styledxmlparser.css.pseudo.CssPseudoElementNode;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Element;
-import com.itextpdf.styledxmlparser.jsoup.parser.Tag;
 import com.itextpdf.styledxmlparser.logs.StyledXmlParserLogMessageConstant;
 import com.itextpdf.styledxmlparser.node.IElementNode;
 import com.itextpdf.styledxmlparser.node.impl.jsoup.node.JsoupElementNode;
@@ -38,6 +36,9 @@ import com.itextpdf.test.annotations.LogMessages;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import org.jsoup.nodes.Element;
+import org.jsoup.parser.Tag;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 

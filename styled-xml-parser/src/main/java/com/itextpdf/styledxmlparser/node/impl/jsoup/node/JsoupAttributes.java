@@ -22,11 +22,10 @@
  */
 package com.itextpdf.styledxmlparser.node.impl.jsoup.node;
 
-
-import com.itextpdf.styledxmlparser.jsoup.nodes.Attribute;
-import com.itextpdf.styledxmlparser.jsoup.nodes.Attributes;
 import com.itextpdf.styledxmlparser.node.IAttribute;
 import com.itextpdf.styledxmlparser.node.IAttributes;
+import org.jsoup.nodes.Attribute;
+import org.jsoup.nodes.Attributes;
 
 import java.util.Iterator;
 
@@ -116,7 +115,7 @@ public class JsoupAttributes implements IAttributes {
          */
         @Override
         public IAttribute next() {
-            return new JsoupAttribute(iterator.next());
+            return new JsoupAttribute((Attribute) iterator.next());
         }
 
         /* (non-Javadoc)

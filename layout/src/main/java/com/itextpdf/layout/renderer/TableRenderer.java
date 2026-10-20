@@ -1139,7 +1139,8 @@ public class TableRenderer extends AbstractRenderer {
 
         beginElementOpacityApplying(drawContext);
         float captionHeight = null != captionRenderer ? captionRenderer.getOccupiedArea().getBBox().getHeight() : 0;
-        boolean isBottomCaption = CaptionSide.BOTTOM.equals(0 != captionHeight ? captionRenderer.<CaptionSide>getProperty(Property.CAPTION_SIDE) : null);
+        boolean isBottomCaption = CaptionSide.BOTTOM.equals(0 != captionHeight ?
+                captionRenderer.<CaptionSide>getProperty(Property.CAPTION_SIDE) : (Object) null);
         if (0 != captionHeight) {
             occupiedArea.getBBox().applyMargins(isBottomCaption ? 0 : captionHeight, 0, isBottomCaption ? captionHeight : 0, 0, false);
         }
