@@ -22,6 +22,7 @@
  */
 package com.itextpdf.commons.actions.processors;
 
+import com.itextpdf.commons.actions.AbstractProductFunctionalityITextEvent;
 import com.itextpdf.commons.actions.ProductNameConstant;
 import com.itextpdf.commons.actions.confirmations.ConfirmEvent;
 import com.itextpdf.commons.actions.data.CommonsProductData;
@@ -41,5 +42,23 @@ public class UnderAgplITextProductEventProcessorTest extends ExtendedITextTest {
         UnderAgplITextProductEventProcessor testProcessor = new UnderAgplITextProductEventProcessor(ProductNameConstant.ITEXT_CORE);
         ITextTestEvent e = new ITextTestEvent(new SequenceId(), CommonsProductData.getInstance(), null, "test event");
         Assertions.assertDoesNotThrow(() -> testProcessor.onEvent(new ConfirmEvent(e)));
+    }
+
+    @Test
+    public void isFunctionalityAvailableTest() {
+        UnderAgplITextProductEventProcessor processor = new UnderAgplITextProductEventProcessor("test product");
+        Assertions.assertFalse(processor.isFunctionalityAvailable(new TestFunctionalityEvent()));
+    }
+
+    private static class TestFunctionalityEvent extends AbstractProductFunctionalityITextEvent {
+
+        public TestFunctionalityEvent() {
+            super(new SequenceId(), CommonsProductData.getInstance(), "test functionality", "test context");
+        }
+
+        @Override
+        public String getFunctionalityName() {
+            return "test functionality";
+        }
     }
 }

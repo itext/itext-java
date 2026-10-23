@@ -27,7 +27,7 @@ import com.itextpdf.commons.actions.AbstractProductProcessITextEvent;
 /**
  * The class defines an under APGL strategy of product event processing.
  */
-public class UnderAgplITextProductEventProcessor extends AbstractITextProductEventProcessor{
+public class UnderAgplITextProductEventProcessor extends AbstractAgplITextProductEventProcessor{
     /**
      * Creates a new instance of under AGPL processor for the provided product.
      *
@@ -40,10 +40,5 @@ public class UnderAgplITextProductEventProcessor extends AbstractITextProductEve
     @Override
     public void onEvent(AbstractProductProcessITextEvent event) {
         // do nothing
-    }
-
-    @Override
-    public String getUsageType() {
-        return "AGPL";
     }
 }

@@ -27,13 +27,10 @@ import com.itextpdf.commons.actions.contexts.IMetaInfo;
 import com.itextpdf.commons.actions.data.ProductData;
 import com.itextpdf.commons.actions.sequence.SequenceId;
 
-import java.lang.ref.WeakReference;
-
 /**
  * Abstract class which defines product process event. Only for internal usage.
  */
-public abstract class AbstractProductProcessITextEvent extends AbstractContextBasedITextEvent {
-    private final WeakReference<SequenceId> sequenceId;
+public abstract class AbstractProductProcessITextEvent extends AbstractIdentifiedITextEvent {
     private final EventConfirmationType confirmationType;
 
     /**
@@ -47,9 +44,8 @@ public abstract class AbstractProductProcessITextEvent extends AbstractContextBa
      */
     protected AbstractProductProcessITextEvent(SequenceId sequenceId, ProductData productData, IMetaInfo metaInfo,
             EventConfirmationType confirmationType) {
-        super(productData, metaInfo);
+        super(sequenceId, productData, metaInfo);
 
-        this.sequenceId = new WeakReference<>(sequenceId);
         this.confirmationType = confirmationType;
     }
 
@@ -64,15 +60,6 @@ public abstract class AbstractProductProcessITextEvent extends AbstractContextBa
     protected AbstractProductProcessITextEvent(ProductData productData, IMetaInfo metaInfo,
             EventConfirmationType confirmationType) {
         this(null, productData, metaInfo, confirmationType);
-    }
-
-    /**
-     * Retrieves an identifier of event source.
-     *
-     * @return an identifier of event source
-     */
-    public SequenceId getSequenceId() {
-        return (SequenceId) sequenceId.get();
     }
 
     /**

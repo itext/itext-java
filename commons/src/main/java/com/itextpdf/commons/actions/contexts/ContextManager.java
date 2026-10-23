@@ -48,6 +48,8 @@ public class ContextManager {
                 Collections.singleton(ProductNameConstant.ITEXT_CORE));
         local.registerGenericContext(Collections.singletonList(NamespaceConstant.PDF_HTML),
                 Collections.singleton(ProductNameConstant.PDF_HTML));
+        local.registerGenericContext(Collections.singletonList(NamespaceConstant.MARKDOWN_TO_PDF),
+                Collections.singleton(ProductNameConstant.MARKDOWN_TO_PDF));
         local.registerGenericContext(Collections.singletonList(NamespaceConstant.PDF_SWEEP),
                 Collections.singleton(ProductNameConstant.PDF_SWEEP));
         local.registerGenericContext(Collections.singletonList(NamespaceConstant.PDF_OCR_TESSERACT4),

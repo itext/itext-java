@@ -192,6 +192,11 @@ public class ProductEventHandlerTest extends ExtendedITextTest {
         }
 
         @Override
+        public boolean isFunctionalityAvailable(AbstractProductFunctionalityITextEvent fEvent) {
+            return false;
+        }
+
+        @Override
         public String getUsageType() {
             return "AGPL";
         }

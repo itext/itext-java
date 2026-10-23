@@ -32,6 +32,15 @@ public final class CommonsLogMessageConstant {
     public static final String BASE_64_EXCEPTION = "Exception during base64 encoding or decoding.";
 
     /**
+     * Message notifies that iText functionality is not supported.
+     *
+     * <ul>
+     * <li>0th is a name of unavailable functionality;
+     * <li>1st is a context about functionality;
+     * </ul>
+     */
+    public static final String FUNCTIONALITY_IS_NOT_SUPPORTED = "{0} isn't supported: {1}";
+    /**
      * Message notifies that an invalid statistics name was received, because there is no aggregator for it.
      *
      * <ul>

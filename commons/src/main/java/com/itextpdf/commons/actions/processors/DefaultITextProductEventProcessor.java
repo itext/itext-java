@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Defines a default strategy of product event processing.
  */
-public class DefaultITextProductEventProcessor extends AbstractITextProductEventProcessor {
+public class DefaultITextProductEventProcessor extends AbstractAgplITextProductEventProcessor {
 
     static final byte[] MESSAGE_FOR_LOGGING = EncodingUtil.fromBase64(
             "WW91IGFyZSB1c2luZyBpVGV4dCB1bmRlciB0aGUgQUdQTC4KCklmIHRoaXMgaXMgeW9" +
@@ -98,11 +98,6 @@ public class DefaultITextProductEventProcessor extends AbstractITextProductEvent
             // System out added with purpose. This is not a debug code
             System.out.println(message);
         }
-    }
-
-    @Override
-    public String getUsageType() {
-        return "AGPL";
     }
 
     long acquireRepeatLevel(int lvl) {

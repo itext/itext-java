@@ -51,6 +51,7 @@ public final class NamespaceConstant {
     
     // Addons
     public static final String PDF_HTML = ITEXT + ".html2pdf";
+    public static final String MARKDOWN_TO_PDF = ITEXT + ".markdown2pdf";
     public static final String PDF_SWEEP = ITEXT + ".pdfcleanup";
     public static final String PDF_OCR = ITEXT + ".pdfocr";
     public static final String PDF_OCR_TESSERACT4 = PDF_OCR + ".tesseract4";

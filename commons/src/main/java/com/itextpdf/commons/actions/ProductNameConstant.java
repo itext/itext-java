@@ -44,6 +44,10 @@ public final class ProductNameConstant {
      */
     public static final String PDF_HTML = "pdfHtml";
     /**
+     * markdown2pdf constant.
+     */
+    public static final String MARKDOWN_TO_PDF = "markdown2pdf";
+    /**
      * pdfsweep constant.
      */
     public static final String PDF_SWEEP = "pdfSweep";
@@ -54,7 +58,7 @@ public final class ProductNameConstant {
     /**
      * pdfocr-onnxtr constant.
      *
-     * @deprecated in favour of {@link #PDF_OCR_ONNX}
+     * @deprecated in favor of {@link #PDF_OCR_ONNX}
      */
     @Deprecated
     public static final String PDF_OCR_ONNXTR = "pdfOcr-onnxtr";
@@ -72,7 +76,8 @@ public final class ProductNameConstant {
                     ProductNameConstant.PDF_HTML,
                     ProductNameConstant.PDF_SWEEP,
                     ProductNameConstant.PDF_OCR_TESSERACT4,
-                    ProductNameConstant.PDF_OCR_ONNX
+                    ProductNameConstant.PDF_OCR_ONNX,
+                    ProductNameConstant.MARKDOWN_TO_PDF
             )));
 
     private ProductNameConstant() {}

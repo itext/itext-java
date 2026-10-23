@@ -22,6 +22,7 @@
  */
 package com.itextpdf.commons.actions.processors;
 
+import com.itextpdf.commons.actions.AbstractProductFunctionalityITextEvent;
 import com.itextpdf.commons.actions.AbstractProductProcessITextEvent;
 import com.itextpdf.commons.exceptions.CommonsExceptionMessageConstant;
 
@@ -46,6 +47,18 @@ public abstract class AbstractITextProductEventProcessor implements ITextProduct
 
     @Override
     public abstract void onEvent(AbstractProductProcessITextEvent event);
+
+    /**
+     * Checks if the functionality is available for the product.
+     *
+     * @param fEvent the functionality event to check
+     *
+     * @return {@code true} if the functionality is available, {@code false} otherwise
+     */
+    // TODO DEVSIX-8808 add isFunctionalityAvailable into ITextProductEventProcessor
+    public boolean isFunctionalityAvailable(AbstractProductFunctionalityITextEvent fEvent) {
+        throw new IllegalStateException(CommonsExceptionMessageConstant.METHOD_MUST_BE_EXPLICITLY_OVERRIDDEN);
+    }
 
     @Override
     public abstract String getUsageType();
