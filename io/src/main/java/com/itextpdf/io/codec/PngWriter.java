@@ -24,6 +24,8 @@ package com.itextpdf.io.codec;
 
 import com.itextpdf.io.source.ByteUtils;
 import com.itextpdf.io.source.DeflaterOutputStream;
+import com.itextpdf.io.image.ImageMemoryQuota;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,14 +47,29 @@ public class PngWriter {
     private static int[] crc_table;
 
     private OutputStream outp;
+    private final ImageMemoryQuota imageMemoryQuota;
 
+    @Deprecated
     public PngWriter(OutputStream outp) throws IOException {
-        this.outp = outp;
-        outp.write(PNG_SIGNTURE);
+        this(outp, new  ImageMemoryQuota());
+    }
+
+    /**
+     * Creates a PNG writer sharing maximum size with image extraction.
+     *
+     * @param outputStream output stream
+     * @param quota shared quota or null for standalone writing
+     *
+     * @throws IOException in case of any IOException error
+     */
+    public PngWriter(OutputStream outputStream, ImageMemoryQuota quota) throws IOException {
+        this.outp = outputStream;
+        imageMemoryQuota = quota;
+        outputStream.write(PNG_SIGNTURE);
     }
 
     public void writeHeader(int width, int height, int bitDepth, int colorType) throws IOException {
-        ByteArrayOutputStream ms = new ByteArrayOutputStream();
+        ByteArrayOutputStream ms = new MemoryLimitOutputStream(imageMemoryQuota);
         outputInt(width, ms);
         outputInt(height, ms);
         ms.write(bitDepth);
@@ -68,7 +85,7 @@ public class PngWriter {
     }
 
     public void writeData(byte[] data, int stride) throws IOException {
-        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        ByteArrayOutputStream stream = new MemoryLimitOutputStream(imageMemoryQuota);
         DeflaterOutputStream zip = new DeflaterOutputStream(stream);
         int k;
         for (k = 0; k < data.length - stride; k += stride) {
@@ -80,7 +97,7 @@ public class PngWriter {
             zip.write(0);
             zip.write(data, k, remaining);
         }
-        zip.close();
+        zip.finish();
         writeChunk(IDAT, stream.toByteArray());
     }
 
@@ -89,7 +106,7 @@ public class PngWriter {
     }
 
     public void writeIccProfile(byte[] data) throws IOException {
-        ByteArrayOutputStream stream = new ByteArrayOutputStream();
+        ByteArrayOutputStream stream = new MemoryLimitOutputStream(imageMemoryQuota);
         stream.write((byte) 'I');
         stream.write((byte) 'C');
         stream.write((byte) 'C');
@@ -97,7 +114,7 @@ public class PngWriter {
         stream.write(0);
         DeflaterOutputStream zip = new DeflaterOutputStream(stream);
         zip.write(data);
-        zip.close();
+        zip.finish();
         writeChunk(iCCP, stream.toByteArray());
     }
 

@@ -22,7 +22,7 @@
  */
 package com.itextpdf.io.image;
 
-import com.itextpdf.io.source.ByteArrayOutputStream;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 import com.itextpdf.io.util.StreamUtil;
 import com.itextpdf.io.util.UrlUtil;
 
@@ -35,6 +35,8 @@ import java.util.List;
  * Holds the logical screen properties and decoded frames of a GIF image.
  */
 public class GifImageData {
+    private ImageMemoryQuota imageMemoryQuota;
+    private ImageMemoryLimit limits;
 
     private float logicalHeight;
     private float logicalWidth;
@@ -46,18 +48,49 @@ public class GifImageData {
      * Creates GIF data to be loaded from a URL.
      *
      * @param url source URL, not {@code null}
+     *
+     * @deprecated use {@link #GifImageData(URL, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected GifImageData(URL url) {
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates GIF data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param limits memory limits for the image
+     */
+    protected GifImageData(URL url, ImageMemoryLimit limits) {
         this.url = url;
+        this.limits = limits;
+        imageMemoryQuota = ImageMemoryQuota.forSourceRead(limits);
     }
 
     /**
      * Creates GIF data from encoded bytes.
      *
      * @param data encoded GIF bytes; the array is retained
+     *
+     * @deprecated use {@link #GifImageData(byte[], ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected GifImageData(byte[] data) {
+        this(data, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates GIF data from encoded bytes.
+     *
+     * @param data encoded GIF bytes; the array is retained
+     * @param limits memory limits for the image
+     */
+    protected GifImageData(byte[] data, ImageMemoryLimit limits) {
         this.data = data;
+
+        this.limits = limits;
+        imageMemoryQuota = new ImageMemoryQuota(data.length, limits, ImageType.GIF);
     }
 
     /**
@@ -132,16 +165,21 @@ public class GifImageData {
         frames.add(frame);
     }
 
+    ImageMemoryQuota getImageMemoryQuota() {
+        return imageMemoryQuota;
+    }
+
     /**
      * Load data by URL. url must be not null.
      * Note, this method doesn't check if data or url is null.
+     *
      * @throws java.io.IOException
      */
     void loadData() throws java.io.IOException {
         InputStream input = null;
         try {
             input = UrlUtil.get(url);
-            ByteArrayOutputStream stream = new ByteArrayOutputStream();
+            MemoryLimitOutputStream stream = new MemoryLimitOutputStream(imageMemoryQuota);
             StreamUtil.transferBytes(input, stream);
             data = stream.toByteArray();
         } finally {
@@ -150,6 +188,6 @@ public class GifImageData {
             }
         }
 
-
+        imageMemoryQuota = imageMemoryQuota.finishSourceRead(data.length, limits, ImageType.GIF);
     }
 }

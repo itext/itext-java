@@ -77,21 +77,58 @@ public class RawImageData extends ImageData {
     /**
      * Creates raw image data whose bytes are available from a URL.
      *
-     * @param url  source URL, not {@code null}
+     * @param url source URL, not {@code null}
      * @param type declared source image type
+     * @deprecated use {@link #RawImageData(URL, ImageType, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected RawImageData(URL url, ImageType type) {
-        super(url, type);
+        this(url, type, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates raw image data whose bytes are available from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param type declared source image type
+     * @param limits memory limits for the image
+     */
+    protected RawImageData(URL url, ImageType type, ImageMemoryLimit limits) {
+        super(url, type, limits);
     }
 
     /**
      * Creates raw image data from encoded bytes.
      *
      * @param bytes encoded image bytes; the array is retained
-     * @param type  declared source image type
+     * @param type declared source image type
+     * @deprecated use {@link #RawImageData(byte[], ImageType, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected RawImageData(byte[] bytes, ImageType type) {
-        super(bytes, type);
+        this(bytes, type, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates raw image data from encoded bytes.
+     *
+     * @param bytes encoded image bytes; the array is retained
+     * @param type declared source image type
+     * @param limits memory limits for the image
+     */
+    protected RawImageData(byte[] bytes, ImageType type, ImageMemoryLimit limits) {
+        super(bytes, type, limits);
+    }
+
+    /**
+     * Creates raw image data from encoded bytes sharing an existing quota.
+     *
+     * @param bytes encoded image bytes; the array is retained
+     * @param type declared source image type
+     * @param quota quota to share with a parent image
+     */
+    protected RawImageData(byte[] bytes, ImageType type, ImageMemoryQuota quota) {
+        super(bytes, type, quota);
     }
 
     /**

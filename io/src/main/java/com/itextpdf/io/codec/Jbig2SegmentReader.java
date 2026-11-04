@@ -25,6 +25,9 @@ package com.itextpdf.io.codec;
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.source.RandomAccessFileOrArray;
+import com.itextpdf.io.image.ImageMemoryLimit;
+import com.itextpdf.io.image.ImageMemoryQuota;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 
 import java.io.ByteArrayOutputStream;
 import java.util.Map;
@@ -94,6 +97,7 @@ public class Jbig2SegmentReader {
     private final Map<Integer, Jbig2Page> pages = new TreeMap<>();
     private final Set<Jbig2Segment> globals = new TreeSet<>();
     private RandomAccessFileOrArray ra;
+    private final ImageMemoryQuota imageMemoryQuota;
     private boolean sequential;
     private boolean number_of_pages_known;
     private int number_of_pages = -1;
@@ -334,6 +338,64 @@ public class Jbig2SegmentReader {
         }
     }
 
+
+    /**
+     * Creates a segment reader with an independent default (1 GB) memory quota.
+     *
+     * @param raf encoded input
+     *            
+     * @deprecated use {@link Jbig2SegmentReader#Jbig2SegmentReader(RandomAccessFileOrArray, ImageMemoryQuota)}  instead
+     */
+    @Deprecated
+    public Jbig2SegmentReader(RandomAccessFileOrArray raf) {
+        this(raf, new ImageMemoryQuota(raf.length(), ImageMemoryLimit.DEFAULT));
+    }
+
+    /**
+     * Creates a segment reader as part of an image's existing cumulative quota.
+     *
+     * @param raf encoded input
+     * @param quota shared quota
+     */
+    public Jbig2SegmentReader(RandomAccessFileOrArray raf, ImageMemoryQuota quota) {
+        this.ra = raf;
+        this.imageMemoryQuota = quota;
+    }
+
+    public static byte[] copyByteArray(byte[] b) {
+        byte[] bc = new byte[b.length];
+        System.arraycopy(b, 0, bc, 0, b.length);
+        return bc;
+    }
+
+    public void read() throws java.io.IOException {
+        if (this.read) {
+            throw new IllegalStateException("already.attempted.a.read.on.this.jbig2.file");
+        }
+        this.read = true;
+
+        readFileHeader();
+        // Annex D
+        if (this.sequential) {
+            // D.1
+            do {
+                Jbig2Segment tmp = readHeader();
+                readSegment(tmp);
+                segments.put(tmp.getSegmentNumber(), tmp);
+            } while (this.ra.getPosition() < this.ra.length());
+        } else {
+            // D.2
+            Jbig2Segment tmp;
+            do {
+                tmp = readHeader();
+                segments.put(tmp.getSegmentNumber(), tmp);
+            } while (tmp.getType() != END_OF_FILE);
+            for (int integer : segments.keySet()) {
+                readSegment(segments.get(integer));
+            }
+        }
+    }
+
     /**
      * Inner class that holds information about a JBIG2 page.
      */
@@ -404,7 +466,7 @@ public class Jbig2SegmentReader {
          * @return a byte array
          */
         public byte[] getData(boolean for_embedding) throws java.io.IOException {
-            ByteArrayOutputStream os = new ByteArrayOutputStream();
+            ByteArrayOutputStream os = new MemoryLimitOutputStream(sr.imageMemoryQuota);
             for (int sn : segs.keySet()) {
                 Jbig2Segment s = segs.get(sn);
 
@@ -417,6 +479,7 @@ public class Jbig2SegmentReader {
 
                 if (for_embedding) {
                     // change the page association to page 1
+                    sr.imageMemoryQuota.acquireMemory(s.getHeaderData().length);
                     byte[] headerDataEmb = copyByteArray(s.getHeaderData());
                     if (s.isPageAssociationSize()) {
                         headerDataEmb[s.getPageAssociationOffset()] = 0x0;
@@ -432,7 +495,6 @@ public class Jbig2SegmentReader {
                 }
                 os.write(s.getData());
             }
-            os.close();
             return os.toByteArray();
         }
 
@@ -440,44 +502,6 @@ public class Jbig2SegmentReader {
             segs.put(s.getSegmentNumber(), s);
         }
 
-    }
-
-    public Jbig2SegmentReader(RandomAccessFileOrArray ra) {
-        this.ra = ra;
-    }
-
-    public static byte[] copyByteArray(byte[] b) {
-        byte[] bc = new byte[b.length];
-        System.arraycopy(b, 0, bc, 0, b.length);
-        return bc;
-    }
-
-    public void read() throws java.io.IOException {
-        if (this.read) {
-            throw new IllegalStateException("already.attempted.a.read.on.this.jbig2.file");
-        }
-        this.read = true;
-
-        readFileHeader();
-        // Annex D
-        if (this.sequential) {
-            // D.1
-            do {
-                Jbig2Segment tmp = readHeader();
-                readSegment(tmp);
-                segments.put(tmp.getSegmentNumber(), tmp);
-            } while (this.ra.getPosition() < this.ra.length());
-        } else {
-            // D.2
-            Jbig2Segment tmp;
-            do {
-                tmp = readHeader();
-                segments.put(tmp.getSegmentNumber(), tmp);
-            } while (tmp.getType() != END_OF_FILE);
-            for (int integer : segments.keySet()) {
-                readSegment(segments.get(integer));
-            }
-        }
     }
 
     void readSegment(Jbig2Segment s) throws java.io.IOException {
@@ -488,8 +512,10 @@ public class Jbig2SegmentReader {
             return;
         }
 
-        byte[] data = new byte[(int) s.getDataLength()];
-        ra.read(data);
+        int dataSize = (int) s.getDataLength();
+        imageMemoryQuota.acquireMemory(dataSize);
+        byte[] data = new byte[dataSize];
+        ra.readFully(data);
         s.setData(data);
 
         if (s.getType() == PAGE_INFORMATION) {
@@ -533,7 +559,9 @@ public class Jbig2SegmentReader {
             // at least five bytes
             ra.seek(ra.getPosition() - 1);
             count_of_referred_to_segments = ra.readInt() & 0x1fffffff;
-            segment_retention_flags = new boolean[count_of_referred_to_segments + 1];
+            int referredSegmentsSize = count_of_referred_to_segments + 1;
+            imageMemoryQuota.acquireMemory(referredSegmentsSize);
+            segment_retention_flags = new boolean[referredSegmentsSize];
             int i = 0;
             int referred_to_current_byte = 0;
             do {
@@ -547,7 +575,9 @@ public class Jbig2SegmentReader {
 
         } else if (count_of_referred_to_segments <= 4) {
             // only one byte
-            segment_retention_flags = new boolean[count_of_referred_to_segments + 1];
+            int retentionFlagsSize = count_of_referred_to_segments + 1;
+            imageMemoryQuota.acquireMemory(retentionFlagsSize);
+            segment_retention_flags = new boolean[retentionFlagsSize];
             referred_to_byte0 &= 0x1f;
             for (int i = 0; i <= count_of_referred_to_segments; i++) {
                 segment_retention_flags[i] = (0x1 << i & referred_to_byte0) >> i == 0x1;
@@ -562,6 +592,7 @@ public class Jbig2SegmentReader {
         s.setCountOfReferredToSegments(count_of_referred_to_segments);
 
         // 7.2.5
+        imageMemoryQuota.acquireMemory(count_of_referred_to_segments + 1, 4);
         referred_to_segment_numbers = new int[count_of_referred_to_segments + 1];
         for (int i = 1; i <= count_of_referred_to_segments; i++) {
             if (segment_number <= 256) {
@@ -607,9 +638,11 @@ public class Jbig2SegmentReader {
 
         int end_ptr = (int) ra.getPosition();
         ra.seek(ptr);
-        byte[] header_data = new byte[end_ptr - ptr];
-        ra.read(header_data);
-        s.setHeaderData(header_data);
+        int headerDataSize = end_ptr - ptr;
+        imageMemoryQuota.acquireMemory(headerDataSize);
+        byte[] headerData = new byte[headerDataSize];
+        ra.read(headerData);
+        s.setHeaderData(headerData);
 
         return s;
     }
@@ -658,7 +691,7 @@ public class Jbig2SegmentReader {
     }
 
     public byte[] getGlobal(boolean for_embedding){
-        ByteArrayOutputStream os = new ByteArrayOutputStream();
+        ByteArrayOutputStream os = new MemoryLimitOutputStream(imageMemoryQuota);
         byte[] streamBytes = null;
         try {
             for (Object element : globals) {
@@ -674,7 +707,6 @@ public class Jbig2SegmentReader {
             if (os.size() > 0) {
                 streamBytes = os.toByteArray();
             }
-            os.close();
         } catch (java.io.IOException e) {
             LOGGER.debug(() -> e.getMessage());
         }

@@ -38,18 +38,44 @@ public class PngImageData extends RawImageData {
      * Creates PNG image data from encoded bytes.
      *
      * @param bytes encoded PNG bytes; the array is retained
+     *
+     * @deprecated use {@link #PngImageData(byte[], ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected PngImageData(byte[] bytes) {
-        super(bytes, ImageType.PNG);
+        this(bytes, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates PNG image data from encoded bytes.
+     *
+     * @param bytes encoded PNG bytes; the array is retained
+     * @param limits memory limits for the image
+     */
+    protected PngImageData(byte[] bytes, ImageMemoryLimit limits) {
+        super(bytes, ImageType.PNG, limits);
     }
 
     /**
      * Creates PNG image data to be loaded from a URL.
      *
      * @param url source URL, not {@code null}
+     *
+     * @deprecated use {@link #PngImageData(URL, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected PngImageData(URL url) {
-        super(url, ImageType.PNG);
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates PNG image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param limits memory limits for the image
+     */
+    protected PngImageData(URL url, ImageMemoryLimit limits) {
+        super(url, ImageType.PNG, limits);
     }
 
     /**

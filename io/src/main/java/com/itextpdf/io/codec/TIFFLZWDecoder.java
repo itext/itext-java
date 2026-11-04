@@ -47,12 +47,13 @@ package com.itextpdf.io.codec;
 
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.image.ImageMemoryQuota;
 
 /**
  * A class for performing LZW decoding.
  */
 public class TIFFLZWDecoder {
-
+    private ImageMemoryQuota imageMemoryQuota;
     byte[][] stringTable;
     byte[] data = null;
     byte[] uncompData;
@@ -75,10 +76,33 @@ public class TIFFLZWDecoder {
             4095
     };
 
-    public TIFFLZWDecoder(int w, int predictor, int samplesPerPixel) {
+    /**
+     * Creates a decoder sharing cumulative quota with the containing image.
+     *
+     * @param w width
+     * @param predictor predictor
+     * @param samplesPerPixel samples per pixel
+     * @param quota shared quota
+     */
+    public TIFFLZWDecoder(int w, int predictor, int samplesPerPixel, ImageMemoryQuota quota) {
         this.w = w;
         this.predictor = predictor;
         this.samplesPerPixel = samplesPerPixel;
+        imageMemoryQuota = quota;
+    }
+
+    /**
+     * Creates a decoder with an independent default (1 GB) memory quota.
+     *
+     * @param w width
+     * @param predictor predictor
+     * @param samplesPerPixel samples per pixel
+     *
+     * @deprecated use {@link TIFFLZWDecoder#TIFFLZWDecoder(int, int, int, ImageMemoryQuota)}  instead
+     */
+    @Deprecated
+    public TIFFLZWDecoder(int w, int predictor, int samplesPerPixel) {
+        this(w, predictor, samplesPerPixel, new  ImageMemoryQuota());
     }
 
     /**
@@ -95,7 +119,7 @@ public class TIFFLZWDecoder {
             throw new IOException(IoExceptionMessageConstant.TIFF_50_STYLE_LZW_CODES_ARE_NOT_SUPPORTED);
         }
 
-        initializeStringTable();
+        initializeStringTable(false);
 
         this.data = data;
         this.h = h;
@@ -116,7 +140,7 @@ public class TIFFLZWDecoder {
                 dstIndex < uncompData.length) {
 
             if (code == 256) {
-                initializeStringTable();
+                initializeStringTable(true);
                 code = getNextCode();
                 if (code == 257) {
                     break;
@@ -159,17 +183,12 @@ public class TIFFLZWDecoder {
 
     /**
      * Initialize the string table.
+     *
+     * @deprecated Use {@link #initializeStringTable(boolean)} instead.
      */
+    @Deprecated
     public void initializeStringTable() {
-        stringTable = new byte[4096][];
-
-        for (int i = 0; i < 256; i++) {
-            stringTable[i] = new byte[1];
-            stringTable[i][0] = (byte) i;
-        }
-
-        tableIndex = 258;
-        bitsToGet = 9;
+        initializeStringTable(false);
     }
 
     /**
@@ -195,6 +214,7 @@ public class TIFFLZWDecoder {
      */
     public void addStringToTable(byte[] oldString, byte newString) {
         int length = oldString.length;
+        imageMemoryQuota.acquireMemory(length + 1 + TIFFField.ARRAY_HEADER_SIZE);
         byte[] str = new byte[length + 1];
         System.arraycopy(oldString, 0, str, 0, length);
         str[length] = newString;
@@ -239,6 +259,7 @@ public class TIFFLZWDecoder {
      */
     public byte[] composeString(byte[] oldString, byte newString) {
         int length = oldString.length;
+        imageMemoryQuota.acquireMemory(length + 1 + TIFFField.ARRAY_HEADER_SIZE);
         byte[] str = new byte[length + 1];
         System.arraycopy(oldString, 0, str, 0, length);
         str[length] = newString;
@@ -270,5 +291,21 @@ public class TIFFLZWDecoder {
             // Strip not terminated as expected: return EndOfInformation code.
             return 257;
         }
+    }
+
+    private void initializeStringTable(boolean onReset) {
+        if (!onReset) {
+            imageMemoryQuota.acquireMemory(4096 * 8 + TIFFField.ARRAY_HEADER_SIZE);
+            imageMemoryQuota.acquireMemory(256 * (TIFFField.ARRAY_HEADER_SIZE + 1));
+        }
+        stringTable = new byte[4096][];
+
+        for (int i = 0; i < 256; i++) {
+            stringTable[i] = new byte[1];
+            stringTable[i][0] = (byte) i;
+        }
+
+        tableIndex = 258;
+        bitsToGet = 9;
     }
 }

@@ -126,14 +126,16 @@ final class Jpeg2000ImageHelper {
                 StreamUtil.skip(jpeg2000Stream, 3);
                 jp2_read_boxhdr(box, jpeg2000Stream);
                 if (box.type == JP2_BPCC) {
-                    jp2.parameters.setBpcBoxData(new byte[box.length - 8]);
+                    int bpcBoxDataSize = box.length - 8;
+                    jp2.getImageMemoryQuota().acquireMemory(bpcBoxDataSize);
+                    jp2.parameters.setBpcBoxData(new byte[bpcBoxDataSize]);
                     jpeg2000Stream.read(jp2.parameters.getBpcBoxData(), 0, box.length - 8);
                 } else if (box.type == JP2_COLR) {
                     do {
                         if (jp2.parameters.getColorSpecBoxes() == null)
                             jp2.parameters.setColorSpecBoxes(new ArrayList<>());
                         List<ColorSpecBox> colorSpecBoxes = jp2.parameters.getColorSpecBoxes();
-                        colorSpecBoxes.add(jp2_read_colr(box, jpeg2000Stream));
+                        colorSpecBoxes.add(jp2_read_colr(box, jpeg2000Stream, jp2.getImageMemoryQuota()));
                         jp2.parameters.setColorSpecBoxes(colorSpecBoxes);
                         try {
                             jp2_read_boxhdr(box, jpeg2000Stream);
@@ -161,7 +163,8 @@ final class Jpeg2000ImageHelper {
         }
     }
 
-    private static Jpeg2000ImageData.ColorSpecBox jp2_read_colr(Jpeg2000Box box, InputStream jpeg2000Stream) throws java.io.IOException {
+    private static Jpeg2000ImageData.ColorSpecBox jp2_read_colr(Jpeg2000Box box, InputStream jpeg2000Stream,
+            ImageMemoryQuota quota) throws java.io.IOException {
         int readBytes = 8;
         Jpeg2000ImageData.ColorSpecBox colorSpecBox = new Jpeg2000ImageData.ColorSpecBox();
         for (int i = 0; i < 3; i++) {
@@ -176,7 +179,9 @@ final class Jpeg2000ImageHelper {
         }
 
         if (box.length - readBytes > 0) {
-            byte[] colorProfile = new byte[box.length - readBytes];
+            int colorProfileSize = box.length - readBytes;
+            quota.acquireMemory(colorProfileSize);
+            byte[] colorProfile = new byte[colorProfileSize];
             jpeg2000Stream.read(colorProfile, 0, box.length - readBytes);
             colorSpecBox.setColorProfile(colorProfile);
         }
@@ -201,7 +206,11 @@ final class Jpeg2000ImageHelper {
     private static int cio_read(int n, InputStream jpeg2000Stream) throws java.io.IOException {
         int v = 0;
         for (int i = n - 1; i >= 0; i--) {
-            v += jpeg2000Stream.read() << (i << 3);
+            int next = jpeg2000Stream.read();
+            if (next < 0) {
+                throw new java.io.EOFException();
+            }
+            v += next << (i << 3);
         }
         return v;
     }

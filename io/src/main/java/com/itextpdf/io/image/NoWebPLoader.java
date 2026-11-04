@@ -57,6 +57,18 @@ public final class NoWebPLoader extends AbstractWebPLoader {
         return null;
     }
 
+    @Override
+    protected ImageData getImageData(byte[] bytes, ImageMemoryLimit limits) {
+        LOGGER.warn(() -> WebPLogMessageConstant.WEBP_NOT_FOUND);
+        return null;
+    }
+
+    @Override
+    protected ImageData getImageData(URL url, ImageMemoryLimit limits) {
+        LOGGER.warn(() -> WebPLogMessageConstant.WEBP_NOT_FOUND);
+        return null;
+    }
+
     /**
      * {@inheritDoc}
      */

@@ -33,6 +33,73 @@ import java.util.List;
  * Image data and parsed metadata for a JPEG 2000 image.
  */
 public class Jpeg2000ImageData extends ImageData {
+    /** Parsed JPEG 2000 parameters, or {@code null} before processing. */
+    protected Parameters parameters;
+
+    /**
+     * Creates JPEG 2000 image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     *
+     * @deprecated use {@link #Jpeg2000ImageData(URL, ImageMemoryLimit)} instead
+     */
+    @Deprecated
+    protected Jpeg2000ImageData(URL url) {
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JPEG 2000 image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param limits memory limits for the image
+     */
+    protected Jpeg2000ImageData(URL url, ImageMemoryLimit limits) {
+        super(url, ImageType.JPEG2000, limits);
+    }
+
+    /**
+     * Creates JPEG 2000 image data from encoded bytes.
+     *
+     * @param bytes encoded JPEG 2000 bytes; the array is retained
+     *
+     * @deprecated use {@link #Jpeg2000ImageData(byte[], ImageMemoryLimit)} instead
+     */
+    @Deprecated
+    protected Jpeg2000ImageData(byte[] bytes) {
+        this(bytes, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JPEG 2000 image data from encoded bytes.
+     *
+     * @param bytes encoded JPEG 2000 bytes; the array is retained
+     * @param limits memory limits for the image
+     */
+    protected Jpeg2000ImageData(byte[] bytes, ImageMemoryLimit limits) {
+        super(bytes, ImageType.JPEG2000, limits);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return {@code false}, because JPEG 2000 images require a JPXDecode filter
+     */
+    @Override
+    public boolean canImageBeInline() {
+        LazyLogger logger = new LazyLogger(ImageData.class);
+        logger.warn(() -> IoLogMessageConstant.IMAGE_HAS_JPXDECODE_FILTER);
+        return false;
+    }
+
+    /**
+     * Gets metadata parsed from the JPEG 2000 image.
+     *
+     * @return parsed parameters, or {@code null} before processing
+     */
+    public Jpeg2000ImageData.Parameters getParameters() {
+        return parameters;
+    }
 
     /**
      * Holds metadata parsed from a JPEG 2000 codestream or JP2 container.
@@ -194,47 +261,5 @@ public class Jpeg2000ImageData extends ImageData {
         void setColorProfile(byte[] colorProfile) {
             this.colorProfile = colorProfile;
         }
-    }
-
-    /** Parsed JPEG 2000 parameters, or {@code null} before processing. */
-    protected Parameters parameters;
-
-    /**
-     * Creates JPEG 2000 image data to be loaded from a URL.
-     *
-     * @param url source URL, not {@code null}
-     */
-    protected Jpeg2000ImageData(URL url) {
-        super(url, ImageType.JPEG2000);
-    }
-
-    /**
-     * Creates JPEG 2000 image data from encoded bytes.
-     *
-     * @param bytes encoded JPEG 2000 bytes; the array is retained
-     */
-    protected Jpeg2000ImageData(byte[] bytes) {
-        super(bytes, ImageType.JPEG2000);
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * @return {@code false}, because JPEG 2000 images require a JPXDecode filter
-     */
-    @Override
-    public boolean canImageBeInline() {
-        LazyLogger logger = new LazyLogger(ImageData.class);
-        logger.warn(() -> IoLogMessageConstant.IMAGE_HAS_JPXDECODE_FILTER);
-        return false;
-    }
-
-    /**
-     * Gets metadata parsed from the JPEG 2000 image.
-     *
-     * @return parsed parameters, or {@code null} before processing
-     */
-    public Jpeg2000ImageData.Parameters getParameters() {
-        return parameters;
     }
 }

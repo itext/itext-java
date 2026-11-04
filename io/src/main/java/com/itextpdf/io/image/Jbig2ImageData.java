@@ -43,11 +43,25 @@ public class Jbig2ImageData extends ImageData {
     /**
      * Creates JBIG2 image data to be loaded from a URL.
      *
-     * @param url  source URL, not {@code null}
+     * @param url source URL, not {@code null}
      * @param page one-based JBIG2 page number
+     *
+     * @deprecated use {@link #Jbig2ImageData(URL, int, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected Jbig2ImageData(URL url, int page) {
-        super(url, ImageType.JBIG2);
+        this(url, page, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JBIG2 image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param page one-based JBIG2 page number
+     * @param limits memory limits for the image
+     */
+    protected Jbig2ImageData(URL url, int page, ImageMemoryLimit limits) {
+        super(url, ImageType.JBIG2, limits);
         this.page = page;
     }
 
@@ -55,10 +69,24 @@ public class Jbig2ImageData extends ImageData {
      * Creates JBIG2 image data from encoded bytes.
      *
      * @param bytes encoded JBIG2 bytes; the array is retained
-     * @param page  one-based JBIG2 page number
+     * @param page one-based JBIG2 page number
+     *
+     * @deprecated use {@link #Jbig2ImageData(byte[], int, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected Jbig2ImageData(byte[] bytes, int page) {
-        super(bytes, ImageType.JBIG2);
+        this(bytes, page, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JBIG2 image data from encoded bytes.
+     *
+     * @param bytes encoded JBIG2 bytes; the array is retained
+     * @param page one-based JBIG2 page number
+     * @param limits memory limits for the image
+     */
+    protected Jbig2ImageData(byte[] bytes, int page, ImageMemoryLimit limits) {
+        super(bytes, ImageType.JBIG2, limits);
         this.page = page;
     }
 
@@ -83,12 +111,15 @@ public class Jbig2ImageData extends ImageData {
 
     /**
      * Gets the number of pages in a JBIG2 image.
+     *
      * @param raf a {@code RandomAccessFileOrArray} containing a JBIG2 image
+     *
      * @return the number of pages
      */
     public static int getNumberOfPages(RandomAccessFileOrArray raf) {
         try {
-            Jbig2SegmentReader sr = new Jbig2SegmentReader(raf);
+            Jbig2SegmentReader sr = new Jbig2SegmentReader(raf,
+                    new ImageMemoryQuota(raf.length(), ImageMemoryLimit.DEFAULT));
             sr.read();
             return sr.numberOfPages();
         } catch (Exception e) {

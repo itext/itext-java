@@ -29,8 +29,7 @@ import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.io.util.FilterUtil;
 import com.itextpdf.io.util.StreamUtil;
 import com.itextpdf.io.colors.IccProfile;
-import com.itextpdf.io.source.ByteArrayOutputStream;
-import com.itextpdf.io.source.ByteBuffer;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 import com.itextpdf.commons.utils.MessageFormatUtil;
 
 import java.io.ByteArrayInputStream;
@@ -45,6 +44,7 @@ class PngImageHelper {
     private static class PngParameters {
         PngParameters(PngImageData image) {
             this.image = image;
+            idat = new MemoryLimitOutputStream(image.getImageMemoryQuota());
         }
 
         PngImageData image;
@@ -58,9 +58,10 @@ class PngImageHelper {
         int interlaceMethod;
         Map<String, Object> additional = new HashMap<>();
         byte[] imageData;
+        byte[] idatBytes;
         byte[] smask;
         byte[] trans;
-        ByteArrayOutputStream idat = new ByteArrayOutputStream();
+        MemoryLimitOutputStream idat;
         int dpiX;
         int dpiY;
         float XYRatio;
@@ -215,6 +216,7 @@ class PngImageHelper {
                     png.inputBands = 4;
                     break;
             }
+            png.idatBytes = png.idat.toByteArray();
             if (needDecode)
                 decodeIdat(png);
             int components = png.inputBands;
@@ -230,7 +232,7 @@ class PngImageHelper {
                     RawImageHelper.updateRawImageParameters(png.image, png.width, png.height, components, bpc, png.imageData, null);
                 }
             } else {
-                RawImageHelper.updateRawImageParameters(png.image, png.width, png.height, components, bpc, png.idat.toByteArray());
+                RawImageHelper.updateRawImageParameters(png.image, png.width, png.height, components, bpc, png.idatBytes);
                 png.image.setDeflated(true);
                 Map<String, Object> decodeparms = new HashMap<>();
                 decodeparms.put(PngImageHelperConstants.BITS_PER_COMPONENT, png.bitDepth);
@@ -244,13 +246,13 @@ class PngImageHelper {
             if (png.iccProfile != null)
                 png.image.setProfile(png.iccProfile);
             if (png.palShades) {
-                RawImageData im2 = (RawImageData) ImageDataFactory.createRawImage(null);
+                RawImageData im2 = (RawImageData) ImageDataFactory.createRawImage(null, png.image.getImageMemoryQuota());
                 RawImageHelper.updateRawImageParameters(im2, png.width, png.height, 1, 8, png.smask);
                 im2.makeMask();
                 png.image.setImageMask(im2);
             }
             if (png.genBWMask) {
-                RawImageData im2 = (RawImageData) ImageDataFactory.createRawImage(null);
+                RawImageData im2 = (RawImageData) ImageDataFactory.createRawImage(null, png.image.getImageMemoryQuota());
                 RawImageHelper.updateRawImageParameters(im2, png.width, png.height, 1, 1, png.smask);
                 im2.makeMask();
                 png.image.setImageMask(im2);
@@ -272,6 +274,7 @@ class PngImageHelper {
                 throw new java.io.IOException("file.is.not.a.valid.png");
             }
         }
+        png.image.getImageMemoryQuota().acquireMemory(TRANSFERSIZE);
         byte[] buffer = new byte[TRANSFERSIZE];
         while (true) {
             int len = getInt(pngStream);
@@ -316,6 +319,7 @@ class PngImageHelper {
                         break;
                     case 3:
                         if (len > 0) {
+                            png.image.getImageMemoryQuota().acquireMemory(len);
                             png.trans = new byte[len];
                             for (int k = 0; k < len; ++k)
                                 png.trans[k] = (byte) pngStream.read();
@@ -330,16 +334,30 @@ class PngImageHelper {
 
                 png.bitDepth = pngStream.read();
                 png.image.setColorType(pngStream.read());
+                if (png.bitDepth != 1 && png.bitDepth != 2 && png.bitDepth != 4
+                        && png.bitDepth != 8 && png.bitDepth != 16) {
+                    throw new IOException(IoExceptionMessageConstant.INVALID_IMAGE_HEADER);
+                }
+                int colorType = png.image.getColorType();
+                if (colorType != 0 && colorType != 2 && colorType != 3 && colorType != 4 && colorType != 6) {
+                    throw new IOException(IoExceptionMessageConstant.INVALID_IMAGE_HEADER);
+                }
                 png.compressionMethod = pngStream.read();
                 png.filterMethod = pngStream.read();
                 png.interlaceMethod = pngStream.read();
             } else if (PLTE.equals(marker)) {
                 if (png.image.isIndexed()) {
-                    ByteBuffer colorTableBuf = new ByteBuffer();
-                    while ((len--) > 0) {
-                        colorTableBuf.append(pngStream.read());
+                    png.image.getImageMemoryQuota().acquireMemory(len);
+                    byte[] colorTable = new byte[len];
+                    int p = 0;
+                    while (p < len) {
+                        int r = pngStream.read(colorTable, p, len - p);
+                        if (r < 0) {
+                            throw new java.io.IOException("unexpected.end.of.file");
+                        }
+                        p += r;
                     }
-                    png.image.setColorPalette(colorTableBuf.toByteArray());
+                    png.image.setColorPalette(colorTable);
                 } else {
                     StreamUtil.skip(pngStream, len);
                 }
@@ -382,11 +400,20 @@ class PngImageHelper {
                     }
                 }
             } else if (iCCP.equals(marker)) {
+                // Skip the profile name and its NUL terminator, staying inside the chunk.
+                int nameByte;
                 do {
-                    --len;
-                } while (pngStream.read() != 0);
+                    if (--len < 0) {
+                        throw new java.io.IOException("corrupted.png.file");
+                    }
+                    nameByte = pngStream.read();
+                    if (nameByte < 0) {
+                        throw new java.io.IOException("premature.end.of.file");
+                    }
+                } while (nameByte != 0);
                 pngStream.read();
                 --len;
+                png.image.getImageMemoryQuota().acquireMemory(len);
                 byte[] icccom = new byte[len];
                 int p = 0;
                 while (len > 0) {
@@ -396,7 +423,7 @@ class PngImageHelper {
                     p += r;
                     len -= r;
                 }
-                byte[] iccp = FilterUtil.flateDecode(icccom, true);
+                byte[] iccp = FilterUtil.flateDecode(icccom, true, png.image.getImageMemoryQuota());
                 icccom = null;
                 try {
                     png.iccProfile = IccProfile.getInstance(iccp);
@@ -431,33 +458,41 @@ class PngImageHelper {
         png.bytesPerPixel = (png.bitDepth == 16) ? 2 : 1;
         switch (png.image.getColorType()) {
             case 0:
-                size = (nbitDepth * png.width + 7) / 8 * png.height;
+                size = png.image.getImageMemoryQuota().acquireMemory((
+                        (long) nbitDepth * png.width + 7) / 8 * png.height);
                 break;
             case 2:
-                size = png.width * 3 * png.height;
+                size = png.image.getImageMemoryQuota().acquireMemory((long) png.width * png.height * 3);
                 png.bytesPerPixel *= 3;
                 break;
             case 3:
-                if (png.interlaceMethod == 1)
-                    size = (nbitDepth * png.width + 7) / 8 * png.height;
+                if (png.interlaceMethod == 1) {
+                    size = png.image.getImageMemoryQuota().acquireMemory((
+                            (long) nbitDepth * png.width + 7) / 8 * png.height);
+                }
+
                 png.bytesPerPixel = 1;
                 break;
             case 4:
-                size = png.width * png.height;
+                size = png.image.getImageMemoryQuota().acquireMemory((long) png.width * png.height);
                 png.bytesPerPixel *= 2;
                 break;
             case 6:
-                size = png.width * 3 * png.height;
+                size = png.image.getImageMemoryQuota().acquireMemory((long) png.width * png.height * 3);
                 png.bytesPerPixel *= 4;
                 break;
         }
         if (size >= 0)
             png.imageData = new byte[size];
-        if (png.palShades)
-            png.smask = new byte[png.width * png.height];
-        else if (png.genBWMask)
-            png.smask = new byte[(png.width + 7) / 8 * png.height];
-        ByteArrayInputStream bai = new ByteArrayInputStream(png.idat.toByteArray());
+        if (png.palShades) {
+            int softMaskSize = png.image.getImageMemoryQuota().acquireMemory((long) png.width * png.height);
+            png.smask = new byte[softMaskSize];
+        } else if (png.genBWMask) {
+            int blackAndWhiteMaskSize = png.image.getImageMemoryQuota().acquireMemory(
+                    (long) (png.width + 7) / 8 * png.height);
+            png.smask = new byte[blackAndWhiteMaskSize];
+        }
+        ByteArrayInputStream bai = new ByteArrayInputStream(png.idatBytes);
         png.dataStream = FilterUtil.getInflaterInputStream(bai);
 
         if (png.interlaceMethod != 1) {
@@ -480,9 +515,18 @@ class PngImageHelper {
             return;
         }
 
-        int bytesPerRow = (png.inputBands * passWidth * png.bitDepth + 7) / 8;
+        int bytesPerRow = png.image.getImageMemoryQuota().acquireMemory((
+                (long) png.inputBands * passWidth * png.bitDepth + 7) / 8, 2);
+        // One int per sample of a row. Allocated once per pass and reused for every row, so the
+        // memory charged here is the memory actually held.
+        int pixelCount = png.image.getImageMemoryQuota().acquireMemory(
+                png.bitDepth == 8 ? bytesPerRow : png.bitDepth == 16 ? bytesPerRow / 2 : bytesPerRow * 8L / png.bitDepth,
+                4);
+        int[] pixels = new int[pixelCount];
         byte[] curr = new byte[bytesPerRow];
         byte[] prior = new byte[bytesPerRow];
+        //For pixels processing
+        png.image.getImageMemoryQuota().acquireMemory(1, 4);
 
         // Decode the (sub)image row-by-row
         int srcY, dstY;
@@ -518,7 +562,7 @@ class PngImageHelper {
                     throw new IOException(IoExceptionMessageConstant.UNKNOWN_PNG_FILTER);
             }
 
-            processPixels(curr, xOffset, xStep, dstY, passWidth, png);
+            processPixels(curr, xOffset, xStep, dstY, passWidth, png, pixels);
 
             // Swap curr and prior
             byte[] tmp = prior;
@@ -527,11 +571,12 @@ class PngImageHelper {
         }
     }
 
-    private static void processPixels(byte[] curr, int xOffset, int step, int y, int width, PngParameters png) {
+    private static void processPixels(byte[] curr, int xOffset, int step, int y,
+            int width, PngParameters png, int[] outPixel) {
         int srcX, dstX;
         int colorType = png.image.getColorType();
 
-        int[] outPixel = getPixel(curr, png);
+        fillPixels(curr, png, outPixel);
         int sizes = 0;
         switch (colorType) {
             case 0:
@@ -650,22 +695,19 @@ class PngImageHelper {
         }
     }
 
-    private static int[] getPixel(byte[] curr, PngParameters png) {
+    private static void fillPixels(byte[] curr, PngParameters png, int[] res) {
         switch (png.bitDepth) {
             case 8: {
-                int[] res = new int[curr.length];
                 for (int k = 0; k < res.length; ++k)
                     res[k] = curr[k] & 0xff;
-                return res;
+                return;
             }
             case 16: {
-                int[] res = new int[curr.length / 2];
                 for (int k = 0; k < res.length; ++k)
                     res[k] = ((curr[k * 2] & 0xff) << 8) + (curr[k * 2 + 1] & 0xff);
-                return res;
+                return;
             }
             default: {
-                int[] res = new int[curr.length * 8 / png.bitDepth];
                 int idx = 0;
                 int passes = 8 / png.bitDepth;
                 int mask = (1 << png.bitDepth) - 1;
@@ -674,7 +716,7 @@ class PngImageHelper {
                         res[idx++] = (curr[k] >>> (png.bitDepth * j)) & mask;
                     }
                 }
-                return res;
+                return;
             }
         }
     }

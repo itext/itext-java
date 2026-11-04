@@ -31,6 +31,7 @@ import com.itextpdf.io.font.otf.Glyph;
 import com.itextpdf.io.font.otf.GlyphLine;
 import com.itextpdf.io.image.ImageData;
 import com.itextpdf.io.image.ImageDataFactory;
+import com.itextpdf.io.image.ImageMemoryLimit;
 import com.itextpdf.io.source.ByteArrayOutputStream;
 import com.itextpdf.io.util.StreamUtil;
 import com.itextpdf.io.util.UrlUtil;
@@ -896,7 +897,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        ImageData img = new WmfImageData(SOURCE_FOLDER + "example.wmf");
+        ImageData img = new WmfImageData(SOURCE_FOLDER + "example.wmf", ImageMemoryLimit.DEFAULT);
         canvas.addImageFittedIntoRectangle(img, new Rectangle(0, 0, 0.1f, 0.1f), false);
 
         document.close();
@@ -911,7 +912,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        ImageData img = new WmfImageData(SOURCE_FOLDER + "butterfly.wmf");
+        ImageData img = new WmfImageData(SOURCE_FOLDER + "butterfly.wmf", ImageMemoryLimit.DEFAULT);
         canvas.addImageFittedIntoRectangle(img, new Rectangle(0, 0, 1, 1), false);
 
         document.close();
@@ -927,7 +928,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        ImageData img = new WmfImageData(SOURCE_FOLDER + "type1.wmf");
+        ImageData img = new WmfImageData(SOURCE_FOLDER + "type1.wmf", ImageMemoryLimit.DEFAULT);
         canvas.addImageFittedIntoRectangle(img, new Rectangle(0, 0, 1, 1), false);
 
         document.close();
@@ -942,7 +943,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        ImageData img = new WmfImageData(SOURCE_FOLDER + "type0.wmf");
+        ImageData img = new WmfImageData(SOURCE_FOLDER + "type0.wmf", ImageMemoryLimit.DEFAULT);
         canvas.addImageFittedIntoRectangle(img, new Rectangle(0, 0, 1, 1), false);
 
         document.close();
@@ -960,13 +961,26 @@ public class PdfCanvasTest extends ExtendedITextTest {
         InputStream stream = UrlUtil.get(UrlUtil.toURL(SOURCE_FOLDER + "example2.wmf"));
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         StreamUtil.transferBytes(stream, baos);
-        ImageData img = new WmfImageData(baos.toByteArray());
+        ImageData img = new WmfImageData(baos.toByteArray(), ImageMemoryLimit.DEFAULT);
         canvas.addImageFittedIntoRectangle(img, new Rectangle(0, 0, 1, 1), false);
 
         document.close();
 
         Assertions.assertNull(new CompareTool().compareByContent(DESTINATION_FOLDER + "wmfImageTest05.pdf", SOURCE_FOLDER + "cmp_wmfImageTest05.pdf",
                 DESTINATION_FOLDER, "diff_"));
+    }
+
+    @Test
+    public void wmfImageMemoryLimitTest() throws IOException {
+        InputStream stream = FileUtil.getInputStreamForFile(SOURCE_FOLDER + "example.wmf");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        StreamUtil.transferBytes(stream, bytes);
+        byte[] imageBytes = bytes.toByteArray();
+
+        ImageData image = new WmfImageData(imageBytes, ImageMemoryLimit.DEFAULT);
+        Assertions.assertEquals(imageBytes.length, image.getImageMemoryQuota().getUsedSize());
+        Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class,
+                () -> new WmfImageData(imageBytes, new ImageMemoryLimit(imageBytes.length - 1)));
     }
 
     @Test
@@ -1267,7 +1281,7 @@ public class PdfCanvasTest extends ExtendedITextTest {
         PdfPage page = document.addNewPage();
 
         PdfCanvas canvas = new PdfCanvas(page);
-        ImageData img = new WmfImageData(SOURCE_FOLDER + "example2.wmf");
+        ImageData img = new WmfImageData(SOURCE_FOLDER + "example2.wmf", ImageMemoryLimit.DEFAULT);
         canvas.addImageAt(img, 0, 0, false);
 
         document.close();

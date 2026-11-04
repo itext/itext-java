@@ -157,10 +157,8 @@ final class BmpImageHelper {
             bmp.width = readLong(bmp.inputStream);
             bmp.height = readLong(bmp.inputStream);
         }
-
         int planes = readWord(bmp.inputStream);
         bmp.bitsPerPixel = readWord(bmp.inputStream);
-
         bmp.properties.put("color_planes", planes);
         bmp.properties.put("bits_per_pixel", bmp.bitsPerPixel);
 
@@ -467,48 +465,6 @@ final class BmpImageHelper {
         // When number of bitsPerPixel is <= 8, we use IndexColorModel.
         if (bmp.bitsPerPixel == 1 || bmp.bitsPerPixel == 4 || bmp.bitsPerPixel == 8) {
             bmp.numBands = 1;
-            // Create IndexColorModel from the palette.
-            byte[] r, g, b;
-            int sizep;
-            if (bmp.imageType == VERSION_2_1_BIT ||
-                    bmp.imageType == VERSION_2_4_BIT ||
-                    bmp.imageType == VERSION_2_8_BIT) {
-
-                sizep = bmp.palette.length / 3;
-
-                if (sizep > 256) {
-                    sizep = 256;
-                }
-
-                int off;
-                r = new byte[sizep];
-                g = new byte[sizep];
-                b = new byte[sizep];
-                for (int i = 0; i < sizep; i++) {
-                    off = 3 * i;
-                    b[i] = bmp.palette[off];
-                    g[i] = bmp.palette[off + 1];
-                    r[i] = bmp.palette[off + 2];
-                }
-            } else {
-                sizep = bmp.palette.length / 4;
-
-                if (sizep > 256) {
-                    sizep = 256;
-                }
-
-                int off;
-                r = new byte[sizep];
-                g = new byte[sizep];
-                b = new byte[sizep];
-                for (int i = 0; i < sizep; i++) {
-                    off = 4 * i;
-                    b[i] = bmp.palette[off];
-                    g[i] = bmp.palette[off + 1];
-                    r[i] = bmp.palette[off + 2];
-                }
-            }
-
         } else if (bmp.bitsPerPixel == 16) {
             bmp.numBands = 3;
         } else if (bmp.bitsPerPixel == 32) {
@@ -524,7 +480,8 @@ final class BmpImageHelper {
     private static byte[] getPalette(int group,BmpParameters bmp) {
         if (bmp.palette == null)
             return null;
-        byte[] np = new byte[bmp.palette.length / group * 3];
+        int paletteSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.palette.length / group * 3);
+        byte[] np = new byte[paletteSize];
         int e = bmp.palette.length / group;
         for (int k = 0; k < e; ++k) {
             int src = k * group;
@@ -562,7 +519,8 @@ final class BmpImageHelper {
                 return true;
             case VERSION_2_24_BIT:
                 // no compression
-                bdata = new byte[bmp.width * bmp.height * 3];
+                int version2ImageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height * 3);
+                bdata = new byte[version2ImageSize];
                 read24Bit(bdata, bmp);
                 RawImageHelper.updateRawImageParameters(bmp.image, bmp.width, bmp.height, 3, 8, bdata);
                 return true;
@@ -596,7 +554,8 @@ final class BmpImageHelper {
                 return true;
             case VERSION_3_24_BIT:
                 // 24-bit images are not compressed
-                bdata = new byte[bmp.width * bmp.height * 3];
+                int version3ImageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height * 3);
+                bdata = new byte[version3ImageSize];
                 read24Bit(bdata, bmp);
                 RawImageHelper.updateRawImageParameters(bmp.image, bmp.width, bmp.height, 3, 8, bdata);
                 return true;
@@ -637,7 +596,8 @@ final class BmpImageHelper {
                 read1632Bit(false, bmp);
                 return true;
             case VERSION_4_24_BIT:
-                bdata = new byte[bmp.width * bmp.height * 3];
+                int version4ImageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height * 3);
+                bdata = new byte[version4ImageSize];
                 read24Bit(bdata, bmp);
                 RawImageHelper.updateRawImageParameters(bmp.image, bmp.width, bmp.height, 3, 8, bdata);
                 return true;
@@ -661,15 +621,19 @@ final class BmpImageHelper {
         bmp.additional.put("ColorSpace", colorSpace);
     }
 
-    private static void readPalette(int sizeOfPalette, BmpParameters bmp) throws java.io.IOException {
-        if (sizeOfPalette == 0) {
+    private static void readPalette(int paletteSize, BmpParameters bmp) throws java.io.IOException {
+        if (paletteSize == 0) {
+            if (bmp.bitsPerPixel == 1 || bmp.bitsPerPixel == 4 || bmp.bitsPerPixel == 8) {
+                throw new IOException(IoExceptionMessageConstant.INCOMPLETE_PALETTE);
+            }
             return;
         }
 
-        bmp.palette = new byte[sizeOfPalette];
+        bmp.image.getImageMemoryQuota().acquireMemory(paletteSize);
+        bmp.palette = new byte[paletteSize];
         int bytesRead = 0;
-        while (bytesRead < sizeOfPalette) {
-            int r = bmp.inputStream.read(bmp.palette, bytesRead, sizeOfPalette - bytesRead);
+        while (bytesRead < paletteSize) {
+            int r = bmp.inputStream.read(bmp.palette, bytesRead, paletteSize - bytesRead);
             if (r < 0) {
                 throw new IOException(IoExceptionMessageConstant.INCOMPLETE_PALETTE);
             }
@@ -680,7 +644,8 @@ final class BmpImageHelper {
 
     // Deal with 1 Bit images using IndexColorModels
     private static void read1Bit(int paletteEntries, BmpParameters bmp) throws java.io.IOException {
-        byte[] bdata = new byte[(bmp.width + 7) / 8 * bmp.height];
+        int imageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bmp.width + 7) / 8 * bmp.height);
+        byte[] bdata = new byte[imageSize];
         int padding = 0;
         int bytesPerScanline = (int) Math.ceil(bmp.width / 8.0d);
 
@@ -689,7 +654,7 @@ final class BmpImageHelper {
             padding = 4 - remainder;
         }
 
-        int imSize = (bytesPerScanline + padding) * bmp.height;
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bytesPerScanline + padding) * bmp.height);
 
         // Read till we have the whole image
         byte[] values = new byte[imSize];
@@ -725,7 +690,8 @@ final class BmpImageHelper {
 
     // Method to read a 4 bit BMP image data
     private static void read4Bit(int paletteEntries, BmpParameters bmp) throws java.io.IOException {
-        byte[] bdata = new byte[(bmp.width + 1) / 2 * bmp.height];
+        int imageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bmp.width + 1) / 2 * bmp.height);
+        byte[] bdata = new byte[imageSize];
 
         // Padding bytes at the end of each scanline
         int padding = 0;
@@ -736,7 +702,7 @@ final class BmpImageHelper {
             padding = 4 - remainder;
         }
 
-        int imSize = (bytesPerScanline + padding) * bmp.height;
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bytesPerScanline + padding) * bmp.height);
 
         // Read till we have the whole image
         byte[] values = new byte[imSize];
@@ -771,7 +737,8 @@ final class BmpImageHelper {
 
     // Method to read 8 bit BMP image data
     private static void read8Bit(int paletteEntries, BmpParameters bmp) throws java.io.IOException {
-        byte[] bdata = new byte[bmp.width * bmp.height];
+        int imageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height);
+        byte[] bdata = new byte[imageSize];
         // Padding bytes at the end of each scanline
         int padding = 0;
 
@@ -782,7 +749,7 @@ final class BmpImageHelper {
             padding = (int) Math.ceil(padding / 8.0);
         }
 
-        int imSize = (bmp.width + padding) * bmp.height;
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bmp.width + padding) * bmp.height);
 
         // Read till we have the whole image
         byte[] values = new byte[imSize];
@@ -827,7 +794,7 @@ final class BmpImageHelper {
         }
 
 
-        int imSize = (bmp.width * 3 + 3) / 4 * 4 * bmp.height;
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory(((long) bmp.width * 3 + 3) / 4 * 4 * bmp.height);
         // Read till we have the whole image
         byte[] values = new byte[imSize];
         int bytesRead = 0;
@@ -899,7 +866,8 @@ final class BmpImageHelper {
         int blue_mask = findMask(bmp.blueMask);
         int blue_shift = findShift(bmp.blueMask);
         int blue_factor = blue_mask + 1;
-        byte[] bdata = new byte[bmp.width * bmp.height * 3];
+        int imageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height * 3);
+        byte[] bdata = new byte[imageSize];
         // Padding bytes at the end of each scanline
         int padding = 0;
 
@@ -910,11 +878,6 @@ final class BmpImageHelper {
                 padding = (bitsPerScanline / 32 + 1) * 32 - bitsPerScanline;
                 padding = (int) Math.ceil(padding / 8.0);
             }
-        }
-
-        int imSize = (int) bmp.imageSize;
-        if (imSize == 0) {
-            imSize = (int) (bmp.bitmapFileSize - bmp.bitmapOffset);
         }
 
         int l = 0;
@@ -957,10 +920,8 @@ final class BmpImageHelper {
     private static void readRLE8(BmpParameters bmp) throws java.io.IOException {
 
         // If imageSize field is not provided, calculate it.
-        int imSize = (int) bmp.imageSize;
-        if (imSize == 0) {
-            imSize = (int) (bmp.bitmapFileSize - bmp.bitmapOffset);
-        }
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bmp.imageSize == 0
+                ? bmp.bitmapFileSize - bmp.bitmapOffset : bmp.imageSize));
 
         // Read till we have the whole image
         byte[] values = new byte[imSize];
@@ -981,6 +942,7 @@ final class BmpImageHelper {
             // Convert the bottom up image to a top down format by copying
             // one scanline from the bottom to the top at a time.
             // int bytesPerScanline = (int)Math.ceil((double)width/8.0);
+            bmp.image.getImageMemoryQuota().acquireMemory(val.length);
             byte[] temp = new byte[val.length];
             int bytesPerScanline = bmp.width;
             for (int i = 0; i < bmp.height; i++) {
@@ -996,10 +958,8 @@ final class BmpImageHelper {
 
     private static void readRLE4(BmpParameters bmp) throws java.io.IOException {
         // If imageSize field is not specified, calculate it.
-        int imSize = (int) bmp.imageSize;
-        if (imSize == 0) {
-            imSize = (int) (bmp.bitmapFileSize - bmp.bitmapOffset);
-        }
+        int imSize = bmp.image.getImageMemoryQuota().acquireMemory((long) (bmp.imageSize == 0
+                ? bmp.bitmapFileSize - bmp.bitmapOffset : bmp.imageSize));
 
         // Read till we have the whole image
         byte[] values = new byte[imSize];
@@ -1016,7 +976,8 @@ final class BmpImageHelper {
         if (bmp.isBottomUp) {
 
             byte[] inverted = val;
-            val = new byte[bmp.width * bmp.height];
+            int decodedSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height);
+            val = new byte[decodedSize];
             int l = 0, index, lineEnd;
 
             for (int i = bmp.height - 1; i >= 0; i--) {
@@ -1028,7 +989,8 @@ final class BmpImageHelper {
             }
         }
         int stride = (bmp.width + 1) / 2;
-        byte[] bdata = new byte[stride * bmp.height];
+        int imageSize = bmp.image.getImageMemoryQuota().acquireMemory((long) stride * bmp.height);
+        byte[] bdata = new byte[imageSize];
         int ptr = 0;
         int sh = 0;
         for (int h = 0; h < bmp.height; ++h) {
@@ -1044,7 +1006,8 @@ final class BmpImageHelper {
     }
 
     private static byte[] decodeRLE(boolean is8, byte[] values, BmpParameters bmp) {
-        byte[] val = new byte[bmp.width * bmp.height];
+        int decodedSize = bmp.image.getImageMemoryQuota().acquireMemory((long) bmp.width * bmp.height);
+        byte[] val = new byte[decodedSize];
         try {
             int ptr = 0;
             int x = 0;

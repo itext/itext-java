@@ -64,6 +64,9 @@ package com.itextpdf.io.codec;
  */
 public class TIFFField implements Comparable<TIFFField> {
 
+    private static final int FIELD_OBJECT_SIZE = 32;
+    private static final int REFERENCE_SIZE = 8;
+    static final int ARRAY_HEADER_SIZE = 16;
 
     /** Flag for 8 bit unsigned integers. */
     public static final int TIFF_BYTE      =  1;
@@ -559,4 +562,49 @@ public class TIFFField implements Comparable<TIFFField> {
             return 0;
         }
     }
+
+    /**
+     * Estimates the complete memory used by a TIFF field and its
+     * decoded value representation. The estimate is used for cumulative image-memory accounting.
+     *
+     * @param type TIFF field type
+     * @param count number of encoded values; for ASCII, encoded bytes
+     *
+     * @return estimated memory in bytes
+     */
+    static long sizeOf(int type, long count) {
+        if (count < 0) {
+            return 0;
+        }
+        long size = FIELD_OBJECT_SIZE;
+        switch (type) {
+            case TIFF_BYTE:
+            case TIFF_SBYTE:
+            case TIFF_UNDEFINED:
+                return size + ARRAY_HEADER_SIZE + count;
+            case TIFF_SHORT:
+            case TIFF_SSHORT:
+                return size + ARRAY_HEADER_SIZE + count * 2;
+            case TIFF_LONG:
+                return size + ARRAY_HEADER_SIZE + count * 8;
+            case TIFF_RATIONAL:
+                // Outer reference array plus one long[2] for each value.
+                size += ARRAY_HEADER_SIZE + count * REFERENCE_SIZE;
+                return size + count * (ARRAY_HEADER_SIZE + 2L * 8);
+            case TIFF_SRATIONAL:
+                // Outer reference array plus one int[2] for each value.
+                size += ARRAY_HEADER_SIZE + count * REFERENCE_SIZE;
+                return size + count * (ARRAY_HEADER_SIZE + 2L * 4);
+            case TIFF_SLONG:
+            case TIFF_FLOAT:
+                return size + ARRAY_HEADER_SIZE + count * 4;
+            case TIFF_DOUBLE:
+                return size + ARRAY_HEADER_SIZE + count * 8;
+            case TIFF_ASCII:
+                return size + ARRAY_HEADER_SIZE + count;
+            default:
+                return size;
+        }
+    }
+
 }

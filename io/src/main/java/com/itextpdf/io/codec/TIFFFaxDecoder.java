@@ -47,6 +47,7 @@ package com.itextpdf.io.codec;
 
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.image.ImageMemoryQuota;
 
 /**
  * Class that can decode TIFF files.
@@ -630,15 +631,33 @@ public class TIFFFaxDecoder {
      * @param fillOrder The fill order of the compressed data bytes.
      * @param w width
      * @param h height
+     *
+     * @deprecated use {@link TIFFFaxDecoder#TIFFFaxDecoder(int, int, int, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public TIFFFaxDecoder(int fillOrder, int w, int h) {
+        this(fillOrder, w, h, new ImageMemoryQuota());
+    }
+
+    /**
+     * Creates a decoder sharing cumulative quota with the containing image.
+     *
+     * @param fillOrder The fill order of the compressed data bytes.
+     * @param w width
+     * @param h height
+     * @param quota shared image memory quota
+     */
+    public TIFFFaxDecoder(int fillOrder, int w, int h, ImageMemoryQuota quota) {
         this.fillOrder = fillOrder;
         this.w = w;
         this.h = h;
 
         this.bitPointer = 0;
         this.bytePointer = 0;
+
+        quota.acquireMemory((long) 2 * w, 4);
         this.prevChangingElems = new int[2 * w];
+        quota.acquireMemory((long) 2 * w, 4);
         this.currChangingElems = new int[2 * w];
     }
 
@@ -1217,6 +1236,10 @@ public class TIFFFaxDecoder {
         }
     }
 
+    public void setRecoverFromImageError(boolean recoverFromImageError) {
+        this.recoverFromImageError = recoverFromImageError;
+    }
+
     private void setToBlack(byte[] buffer,
                             int lineOffset, int bitOffset,
                             int numBits) {
@@ -1577,7 +1600,4 @@ public class TIFFFaxDecoder {
         return true;
     }
 
-    public void setRecoverFromImageError(boolean recoverFromImageError) {
-        this.recoverFromImageError = recoverFromImageError;
-    }
 }

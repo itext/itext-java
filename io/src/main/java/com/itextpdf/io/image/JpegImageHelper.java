@@ -141,6 +141,7 @@ class JpegImageHelper {
                 }
                 total += value.length - 14;
             }
+            image.getImageMemoryQuota().acquireMemory(total);
             byte[] ficc = new byte[total];
             total = 0;
             for (final byte[] bytes : icc) {
@@ -225,6 +226,7 @@ class JpegImageHelper {
                 }
                 if (marker == M_APPE) {
                     len = getShort(jpegStream) - 2;
+                    image.getImageMemoryQuota().acquireMemory(len);
                     byte[] byteappe = new byte[len];
                     for (int k = 0; k < len; ++k) {
                         byteappe[k] = (byte) jpegStream.read();
@@ -239,6 +241,7 @@ class JpegImageHelper {
                 }
                 if (marker == M_APP2) {
                     len = getShort(jpegStream) - 2;
+                    image.getImageMemoryQuota().acquireMemory(len);
                     byte[] byteapp2 = new byte[len];
                     for (int k = 0; k < len; ++k) {
                         byteapp2[k] = (byte) jpegStream.read();
@@ -253,8 +256,13 @@ class JpegImageHelper {
                                 order = 1;
                             if (count < 1)
                                 count = 1;
-                            if (icc == null)
+                            if (order > count || icc != null && count != icc.length) {
+                                throw new IOException(IoExceptionMessageConstant.INVALID_ICC_PROFILE);
+                            }
+                            if (icc == null) {
+                                image.getImageMemoryQuota().acquireMemory(count, 8);
                                 icc = new byte[count][];
+                            }
                             icc[order - 1] = byteapp2;
                         }
                     }
@@ -262,6 +270,7 @@ class JpegImageHelper {
                 }
                 if (marker == M_APPD) {
                     len = getShort(jpegStream) - 2;
+                    image.getImageMemoryQuota().acquireMemory(len);
                     byte[] byteappd = new byte[len];
                     for (int k = 0; k < len; k++) {
                         byteappd[k] = (byte) jpegStream.read();

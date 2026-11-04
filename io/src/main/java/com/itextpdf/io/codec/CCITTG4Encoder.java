@@ -22,7 +22,8 @@
  */
 package com.itextpdf.io.codec;
 
-import com.itextpdf.io.source.ByteBuffer;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
+import com.itextpdf.io.image.ImageMemoryQuota;
 
 /**
  * Encodes data in the CCITT G4 FAX format.
@@ -34,18 +35,36 @@ public class CCITTG4Encoder {
     private int bit = 8;
     private int data;
     private byte[] refline;
-    private ByteBuffer outBuf = new ByteBuffer(1024);
+    private MemoryLimitOutputStream outBuf;
     private byte[] dataBp;
     private int offsetData;
     private int sizeData;
 
     /**
      * Creates a new encoder.
+     *
      * @param width the line width
+     *
+     * @deprecated Use {@link #CCITTG4Encoder(int, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public CCITTG4Encoder(int width) {
+        this(width, new  ImageMemoryQuota());
+    }
+
+    /**
+     * Creates an encoder sharing cumulative accounting with an image decoder.
+     *
+     * @param width line width
+     * @param quota shared quota
+     *
+     */
+    public CCITTG4Encoder(int width, ImageMemoryQuota quota) {
         rowpixels = width;
-        rowbytes = (rowpixels + 7) / 8;
+        rowbytes = ((rowpixels + 7) / 8);
+
+        outBuf = new MemoryLimitOutputStream(quota);
+        quota.acquireMemory(rowbytes);
         refline = new byte[rowbytes];
     }
 
@@ -76,7 +95,7 @@ public class CCITTG4Encoder {
      * @return the encoded image
      */
     public static byte[] compress(byte[] data, int width, int height) {
-        CCITTG4Encoder g4 = new CCITTG4Encoder(width);
+        CCITTG4Encoder g4 = new CCITTG4Encoder(width, new ImageMemoryQuota());
         g4.fax4Encode(data, 0, g4.rowbytes * height);
         return g4.close();
     }
@@ -120,14 +139,14 @@ public class CCITTG4Encoder {
         while (length > bit) {
             data |= bits >> (length - bit);
             length -= bit;
-            outBuf.append((byte)data);
+            outBuf.write(data);
             data = 0;
             bit = 8;
         }
         data |= (bits & msbmask[length]) << (bit - length);
         bit -= length;
         if (bit == 0) {
-            outBuf.append((byte)data);
+            outBuf.write(data);
             data = 0;
             bit = 8;
         }
@@ -174,7 +193,7 @@ public class CCITTG4Encoder {
         putBits(EOL, 12);
         putBits(EOL, 12);
         if (bit != 8) {
-            outBuf.append((byte)data);
+            outBuf.write(data);
             data = 0;
             bit = 8;
         }

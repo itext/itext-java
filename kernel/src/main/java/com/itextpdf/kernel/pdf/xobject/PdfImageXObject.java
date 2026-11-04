@@ -26,6 +26,7 @@ import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.io.colors.IccProfile;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.image.ImageData;
+import com.itextpdf.io.image.ImageMemoryLimit;
 import com.itextpdf.io.image.ImageType;
 import com.itextpdf.io.image.PngChromaticities;
 import com.itextpdf.io.image.PngImageData;
@@ -685,6 +686,7 @@ public class PdfImageXObject extends PdfXObject {
         private boolean applyDecodeArray;
         private boolean applyTintTransformations;
         private boolean applyFilters;
+        private ImageMemoryLimit imageMemoryLimit = ImageMemoryLimit.DEFAULT;
 
         private ImageBytesRetrievalProperties() {
             //empty contructor
@@ -817,6 +819,24 @@ public class PdfImageXObject extends PdfXObject {
          */
         public void setApplyFilters(boolean applyFilters) {
             this.applyFilters = applyFilters;
+        }
+
+        /**
+         * Gets the memory limit used while extracting decoded image bytes.
+         *
+         * @return the image memory limit
+         */
+        public ImageMemoryLimit getImageMemoryLimit() {
+            return imageMemoryLimit;
+        }
+
+        /**
+         * Sets the memory limit used while extracting decoded image bytes.
+         *
+         * @param imageMemoryLimit the image memory limit
+         */
+        public void setImageMemoryLimit(ImageMemoryLimit imageMemoryLimit) {
+            this.imageMemoryLimit = imageMemoryLimit;
         }
 
     }

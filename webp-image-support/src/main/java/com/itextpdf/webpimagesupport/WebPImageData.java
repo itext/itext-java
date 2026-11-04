@@ -26,8 +26,12 @@ import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.image.ImageData;
 import com.itextpdf.io.image.ImageDataFactory;
 import com.itextpdf.io.image.ImageType;
+import com.itextpdf.io.image.ImageMemoryLimit;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.AlphaComposite;
 import java.awt.Graphics2D;
 import java.awt.Transparency;
@@ -36,6 +40,7 @@ import java.awt.image.DataBufferByte;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URL;
+import java.util.Iterator;
 
 /**
  * This class is a wrapper around WebP image format.
@@ -43,12 +48,25 @@ import java.net.URL;
 public class WebPImageData extends ImageData {
 
     /**
-     * Creates an {@link ImageData} instance from a WebP image raw bytes.
+     * Creates an {@link ImageData} instance from WebP image bytes.
      *
      * @param bytes raw bytes to create WebP image data from
+     *
+     * @deprecated use {@link WebPImageData#WebPImageData(byte[], ImageMemoryLimit)}  instead
      */
+    @Deprecated
     public WebPImageData(byte[] bytes) {
-        super(bytes, ImageType.WEBP);
+        this(bytes, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates an {@link ImageData} instance from WebP image bytes using the given limits.
+     *
+     * @param bytes WebP image bytes
+     * @param limits image allocation settings
+     */
+    public WebPImageData(byte[] bytes, ImageMemoryLimit limits) {
+        super(bytes, ImageType.WEBP, limits);
         processImage();
     }
 
@@ -56,9 +74,22 @@ public class WebPImageData extends ImageData {
      * Creates an {@link ImageData} instance from a WebP image URL.
      *
      * @param url URL to create WebP image data from
+     *
+     * @deprecated use {@link WebPImageData#WebPImageData(URL, ImageMemoryLimit)}  instead
      */
+    @Deprecated
     public WebPImageData(URL url) {
-        super(url, ImageType.WEBP);
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates an {@link ImageData} instance from a WebP image URL using the given limits.
+     *
+     * @param url WebP image URL
+     * @param limits image allocation settings
+     */
+    public WebPImageData(URL url, ImageMemoryLimit limits) {
+        super(url, ImageType.WEBP, limits);
         processImage();
     }
 
@@ -71,14 +102,35 @@ public class WebPImageData extends ImageData {
                 this.loadData();
             }
 
-            BufferedImage bufferedImage = ImageIO.read(new ByteArrayInputStream(this.getData()));
+            BufferedImage bufferedImage;
+            try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(this.getData()))) {
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) {
+                    throw new com.itextpdf.io.exceptions.IOException(IoExceptionMessageConstant.WEBP_IMAGE_EXCEPTION);
+                }
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(input, true, true);
+                    int width = reader.getWidth(0);
+                    int height = reader.getHeight(0);
+                    getImageMemoryQuota().acquireMemory((long) width * height, 4);
+                    bufferedImage = reader.read(0);
+                } finally {
+                    reader.dispose();
+                }
+            }
             if (bufferedImage == null) {
                 throw new com.itextpdf.io.exceptions.IOException(IoExceptionMessageConstant.WEBP_IMAGE_EXCEPTION);
             }
 
+            boolean hasAlpha = bufferedImage.getColorModel().getTransparency() != Transparency.OPAQUE;
+            int width = bufferedImage.getWidth();
+            int height = bufferedImage.getHeight();
+
+            getImageMemoryQuota().acquireMemory((long) width * height, 4);
             BufferedImage abgr = new BufferedImage(
-                    bufferedImage.getWidth(),
-                    bufferedImage.getHeight(),
+                    width,
+                    height,
                     BufferedImage.TYPE_4BYTE_ABGR
             );
 
@@ -89,8 +141,14 @@ public class WebPImageData extends ImageData {
             g.dispose();
 
             byte[] abgrRaster = ((DataBufferByte) abgr.getRaster().getDataBuffer()).getData();
-            byte[] alpha = new byte[abgrRaster.length / 4];
-            this.data = new  byte[abgrRaster.length / 4 * 3];
+            int rasterSize = abgrRaster.length / 4;
+            int rasterSizeRgb = getImageMemoryQuota().acquireMemory((long) rasterSize * 3);
+            this.data = new byte[rasterSizeRgb];
+            byte[] alpha = null;
+            if (hasAlpha) {
+                getImageMemoryQuota().acquireMemory(rasterSize);
+                alpha = new byte[rasterSize];
+            }
             // Out of ABGR raster we create RGB raster and alpha array
             for (int i = 0, j = 0, t = 0; i < abgrRaster.length; i += 4, t++) {
                 this.data[j] = abgrRaster[i + 3];
@@ -99,17 +157,22 @@ public class WebPImageData extends ImageData {
                 ++j;
                 this.data[j] = abgrRaster[i + 1];
                 ++j;
-                alpha[t] = abgrRaster[i];
+                if (hasAlpha) {
+                    alpha[t] = abgrRaster[i];
+                }
             }
 
-            this.imageSize = abgrRaster.length;
+            this.imageSize = this.data.length;
             this.setHeight(bufferedImage.getHeight());
             this.setWidth(bufferedImage.getWidth());
             this.setBpc(bufferedImage.getColorModel().getComponentSize(0));
             this.setColorEncodingComponentsNumber(3);
-            if (bufferedImage.getColorModel().getTransparency() != Transparency.OPAQUE) {
-                ImageData mask = ImageDataFactory.create(
-                        bufferedImage.getWidth(), bufferedImage.getHeight(), 1, 8, alpha, null);
+            if (hasAlpha) {
+                ImageData mask = ImageDataFactory.createRawImage(alpha, getImageMemoryQuota());
+                mask.setWidth(bufferedImage.getWidth());
+                mask.setHeight(bufferedImage.getHeight());
+                mask.setColorEncodingComponentsNumber(1);
+                mask.setBpc(8);
                 mask.makeMask();
                 this.setImageMask(mask);
             }

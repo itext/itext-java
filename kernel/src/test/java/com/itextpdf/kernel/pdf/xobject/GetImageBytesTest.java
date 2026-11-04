@@ -29,6 +29,8 @@ import com.itextpdf.io.codec.TIFFConstants;
 import com.itextpdf.io.codec.TIFFDirectory;
 import com.itextpdf.io.codec.TIFFField;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.image.ImageMemoryLimit;
+import com.itextpdf.io.image.ImageMemoryQuota;
 import com.itextpdf.io.source.RandomAccessFileOrArray;
 import com.itextpdf.io.source.RandomAccessSourceFactory;
 import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
@@ -36,6 +38,7 @@ import com.itextpdf.kernel.pdf.PdfDictionary;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfIndirectReference;
 import com.itextpdf.kernel.pdf.PdfName;
+import com.itextpdf.kernel.pdf.PdfNumber;
 import com.itextpdf.kernel.pdf.PdfObject;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.PdfResources;
@@ -116,6 +119,27 @@ public class GetImageBytesTest extends ExtendedITextTest {
     @Test
     public void testFlateCmyk() throws Exception {
         testFile("img_cmyk.pdf", "Im1", "tif");
+    }
+
+    @Test
+    public void customImageMemoryLimitIsAppliedToTiffTest() {
+        ImageBytesRetrievalProperties properties = ImageBytesRetrievalProperties.getApplyFiltersOnly();
+        properties.setImageMemoryLimit(new ImageMemoryLimit(1));
+        PdfStream stream = new PdfStream(new byte[] {0, 0, 0, 0});
+        stream.put(PdfName.Type, PdfName.XObject);
+        stream.put(PdfName.Subtype, PdfName.Image);
+        stream.put(PdfName.Width, new PdfNumber(1));
+        stream.put(PdfName.Height, new PdfNumber(1));
+        stream.put(PdfName.ColorSpace, PdfName.DeviceCMYK);
+        stream.put(PdfName.BitsPerComponent, new PdfNumber(8));
+        PdfImageXObject img = new PdfImageXObject(stream);
+        ImagePdfBytesInfo imagePdfBytesInfo = new ImagePdfBytesInfo(img, properties);
+        Exception exception = Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class, () -> {
+            imagePdfBytesInfo.getProcessedImageData(img.getPdfObject().getBytes(false));
+        });
+        Assertions.assertEquals(MessageFormatUtil.format(
+                        IoExceptionMessageConstant.DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED,
+                1), exception.getMessage());
     }
 
     @Test
@@ -1284,10 +1308,14 @@ public class GetImageBytesTest extends ExtendedITextTest {
         Assertions.assertEquals(cmpNumDirectories, resultNumDirectories);
 
         for (int dirNum = 0; dirNum < cmpNumDirectories; ++dirNum) {
-            TIFFDirectory cmpDir = new TIFFDirectory(new RandomAccessFileOrArray(
-                    new RandomAccessSourceFactory().createSource(cmpBytes)), dirNum);
-            TIFFDirectory resultDir = new TIFFDirectory(new RandomAccessFileOrArray(
-                    new RandomAccessSourceFactory().createSource(resultBytes)), dirNum);
+            RandomAccessFileOrArray cmpStream = new RandomAccessFileOrArray(
+                    new RandomAccessSourceFactory().createSource(cmpBytes));
+            RandomAccessFileOrArray resultStream = new RandomAccessFileOrArray(
+                    new RandomAccessSourceFactory().createSource(resultBytes));
+            TIFFDirectory cmpDir = new TIFFDirectory(cmpStream, dirNum,
+                    new ImageMemoryQuota(cmpStream.length(), ImageMemoryLimit.DEFAULT));
+            TIFFDirectory resultDir = new TIFFDirectory(resultStream, dirNum,
+                    new ImageMemoryQuota(resultStream.length(), ImageMemoryLimit.DEFAULT));
 
             Assertions.assertEquals(cmpDir.getNumEntries(), resultDir.getNumEntries());
             Assertions.assertEquals(cmpDir.getIFDOffset(), resultDir.getIFDOffset());

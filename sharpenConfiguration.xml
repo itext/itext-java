@@ -179,6 +179,9 @@
             <fileset reason="Java and .net have different WebP log messages">
                 <file path="com/itextpdf/io/image/WebPLogMessageConstant.java"/>
             </fileset>
+            <fileset reason="Java and .net have wrap different Streams">
+                <file path="com/itextpdf/io/source/MemoryLimitOutputStream.java"/>
+            </fileset>
             <!-- barcodes -->
             <file path="com/itextpdf/barcodes/BarcodeMultiThreadingTest.java"/>
 

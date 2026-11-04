@@ -43,11 +43,7 @@ public class WmfImageHelper {
     /** Scales the WMF font size. The default value is 0.86. */
     public static float wmfFontCorrection = 0.86f;
 
-
     private WmfImageData wmf;
-
-    private float plainWidth;
-    private float plainHeight;
 
     /**
      * Creates a helper instance.

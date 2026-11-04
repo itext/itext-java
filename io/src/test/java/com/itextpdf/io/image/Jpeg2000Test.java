@@ -24,9 +24,14 @@ package com.itextpdf.io.image;
 
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.io.util.UrlUtil;
 import com.itextpdf.test.ExtendedITextTest;
+import com.itextpdf.test.annotations.LogMessage;
+import com.itextpdf.test.annotations.LogMessages;
 
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -44,6 +49,52 @@ public class Jpeg2000Test extends ExtendedITextTest {
         } catch (IOException e) {
             Assertions.assertEquals(IoExceptionMessageConstant.UNSUPPORTED_BOX_SIZE_EQ_EQ_0, e.getMessage());
         }
+    }
+
+    @Test
+    public void parsedParametersAreExposedTest() throws java.io.IOException {
+        Jpeg2000ImageData image = (Jpeg2000ImageData) ImageDataFactory.create(sourceFolder + "bee.jpc");
+        Assertions.assertNotNull(image.getParameters());
+        Assertions.assertEquals(3, image.getParameters().getNumOfComps());
+    }
+
+    @Test
+    public void parametersAccessorsTest() {
+        Jpeg2000ImageData.Parameters parameters = new Jpeg2000ImageData.Parameters();
+        List<Jpeg2000ImageData.ColorSpecBox> colorSpecBoxes = Arrays.asList(
+                new Jpeg2000ImageData.ColorSpecBox());
+        byte[] bpcBoxData = {1, 2};
+
+        parameters.setNumOfComps(3);
+        parameters.setColorSpecBoxes(colorSpecBoxes);
+        parameters.setJp2(true);
+        parameters.setJpxBaseline(true);
+        parameters.setBpcBoxData(bpcBoxData);
+
+        Assertions.assertEquals(3, parameters.getNumOfComps());
+        Assertions.assertSame(colorSpecBoxes, parameters.getColorSpecBoxes());
+        Assertions.assertTrue(parameters.isJp2());
+        Assertions.assertTrue(parameters.isJpxBaseline());
+        Assertions.assertSame(bpcBoxData, parameters.getBpcBoxData());
+    }
+
+    @Test
+    public void colorSpecBoxAccessorsTest() {
+        Jpeg2000ImageData.ColorSpecBox colorSpecBox = new Jpeg2000ImageData.ColorSpecBox();
+        colorSpecBox.addAll(Arrays.asList(1, 2, 3, 4));
+
+        Assertions.assertEquals(1, colorSpecBox.getMeth());
+        Assertions.assertEquals(2, colorSpecBox.getPrec());
+        Assertions.assertEquals(3, colorSpecBox.getApprox());
+        Assertions.assertEquals(4, colorSpecBox.getEnumCs());
+        Assertions.assertNull(colorSpecBox.getColorProfile());
+    }
+
+    @Test
+    @LogMessages(messages = @LogMessage(messageTemplate = IoLogMessageConstant.IMAGE_HAS_JPXDECODE_FILTER))
+    public void jpeg2000ImageCannotBeInlineTest() throws java.io.IOException {
+        ImageData image = ImageDataFactory.create(sourceFolder + "bee.jpc");
+        Assertions.assertFalse(image.canImageBeInline());
     }
 
     @Test

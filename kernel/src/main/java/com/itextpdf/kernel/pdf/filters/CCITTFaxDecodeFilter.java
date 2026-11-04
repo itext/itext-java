@@ -22,6 +22,7 @@
  */
 package com.itextpdf.kernel.pdf.filters;
 
+import com.itextpdf.io.image.ImageMemoryQuota;
 import com.itextpdf.kernel.exceptions.PdfException;
 import com.itextpdf.io.codec.TIFFConstants;
 import com.itextpdf.io.codec.TIFFFaxDecoder;
@@ -85,7 +86,7 @@ public class CCITTFaxDecodeFilter implements IFilterHandler {
         } else {
             long tiffT6Options = 0;
             tiffT6Options |= byteAlign ? TIFFConstants.GROUP4OPT_FILLBITS : 0;
-            TIFFFaxDecoder deca = new TIFFFaxDecoder(1, width, height);
+            TIFFFaxDecoder deca = new TIFFFaxDecoder(1, width, height, new ImageMemoryQuota());
             deca.decodeT6(outBuf, b, 0, height, tiffT6Options);
         }
         if (!blackIs1) {

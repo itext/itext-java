@@ -43,13 +43,30 @@ public class TiffImageData extends RawImageData {
     /**
      * Creates TIFF image data to be loaded from a URL.
      *
-     * @param url                   source URL, not {@code null}
+     * @param url source URL, not {@code null}
      * @param recoverFromImageError whether decoding should recover from malformed image data
-     * @param page                  one-based TIFF page number
-     * @param direct                whether to preserve directly embeddable TIFF data
+     * @param page one-based TIFF page number
+     * @param direct whether to preserve directly embeddable TIFF data
+     *
+     * @deprecated use {@link #TiffImageData(URL, boolean, int, boolean, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected TiffImageData(URL url, boolean recoverFromImageError, int page, boolean direct) {
-        super(url, ImageType.TIFF);
+        this(url, recoverFromImageError, page, direct, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates TIFF image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param recoverFromImageError whether decoding should recover from malformed image data
+     * @param page one-based TIFF page number
+     * @param direct whether to preserve directly embeddable TIFF data
+     * @param limits memory limits for the image
+     */
+    protected TiffImageData(URL url, boolean recoverFromImageError, int page, boolean direct,
+            ImageMemoryLimit limits) {
+        super(url, ImageType.TIFF, limits);
         this.recoverFromImageError = recoverFromImageError;
         this.page = page;
         this.direct = direct;
@@ -58,24 +75,33 @@ public class TiffImageData extends RawImageData {
     /**
      * Creates TIFF image data from encoded bytes.
      *
-     * @param bytes                 encoded TIFF bytes; the array is retained
+     * @param bytes encoded TIFF bytes; the array is retained
      * @param recoverFromImageError whether decoding should recover from malformed image data
-     * @param page                  one-based TIFF page number
-     * @param direct                whether to preserve directly embeddable TIFF data
+     * @param page one-based TIFF page number
+     * @param direct whether to preserve directly embeddable TIFF data
+     *
+     * @deprecated use {@link #TiffImageData(byte[], boolean, int, boolean, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected TiffImageData(byte[] bytes, boolean recoverFromImageError, int page, boolean direct) {
-        super(bytes, ImageType.TIFF);
+        this(bytes, recoverFromImageError, page, direct, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates TIFF image data from encoded bytes.
+     *
+     * @param bytes encoded TIFF bytes; the array is retained
+     * @param recoverFromImageError whether decoding should recover from malformed image data
+     * @param page one-based TIFF page number
+     * @param direct whether to preserve directly embeddable TIFF data
+     * @param limits memory limits for the image
+     */
+    protected TiffImageData(byte[] bytes, boolean recoverFromImageError, int page, boolean direct,
+            ImageMemoryLimit limits) {
+        super(bytes, ImageType.TIFF, limits);
         this.recoverFromImageError = recoverFromImageError;
         this.page = page;
         this.direct = direct;
-    }
-
-    private static ImageData getImage(URL url, boolean recoverFromImageError, int page, boolean direct) {
-        return new TiffImageData(url, recoverFromImageError, page, direct);
-    }
-
-    private static ImageData getImage(byte[] bytes, boolean recoverFromImageError, int page, boolean direct) {
-        return new TiffImageData(bytes, recoverFromImageError, page, direct);
     }
 
     /**

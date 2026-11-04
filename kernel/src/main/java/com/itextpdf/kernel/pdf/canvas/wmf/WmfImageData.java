@@ -23,6 +23,7 @@
 package com.itextpdf.kernel.pdf.canvas.wmf;
 
 import com.itextpdf.io.image.ImageData;
+import com.itextpdf.io.image.ImageMemoryLimit;
 import com.itextpdf.io.image.ImageType;
 import com.itextpdf.io.util.UrlUtil;
 import com.itextpdf.kernel.exceptions.PdfException;
@@ -44,11 +45,24 @@ public class WmfImageData extends ImageData {
     /**
      * Creates a WmfImage from a file.
      *
-     * @param fileName pah to the file
+     * @param fileName path to the file
+     *
      * @throws MalformedURLException a {@link MalformedURLException}
      */
     public WmfImageData(String fileName) throws MalformedURLException {
-        this(UrlUtil.toURL(fileName));
+        this(fileName, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates a WmfImage from a file.
+     *
+     * @param fileName path to the file
+     * @param limits memory limits for the image
+     *
+     * @throws MalformedURLException a {@link MalformedURLException}
+     */
+    public WmfImageData(String fileName, ImageMemoryLimit limits) throws MalformedURLException {
+        this(UrlUtil.toURL(fileName), limits);
     }
 
     /**
@@ -57,7 +71,17 @@ public class WmfImageData extends ImageData {
      * @param url URL to the file
      */
     public WmfImageData(URL url) {
-        super(url, ImageType.WMF);
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates a WmfImage from a URL.
+     *
+     * @param url URL to the file
+     * @param limits memory limits for the image
+     */
+    public WmfImageData(URL url, ImageMemoryLimit limits) {
+        super(url, ImageType.WMF, limits);
         byte[] imageType = readImageType(url);
         if (!imageTypeIs(imageType, wmf)) {
             throw new PdfException(KernelExceptionMessageConstant.NOT_A_WMF_IMAGE);
@@ -70,7 +94,17 @@ public class WmfImageData extends ImageData {
      * @param bytes the image bytes
      */
     public WmfImageData(byte[] bytes) {
-        super(bytes, ImageType.WMF);
+        this(bytes, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates a WmfImage from a byte[].
+     *
+     * @param bytes the image bytes
+     * @param limits memory limits for the image
+     */
+    public WmfImageData(byte[] bytes, ImageMemoryLimit limits) {
+        super(bytes, ImageType.WMF, limits);
         byte[] imageType = readImageType(bytes);
         if (!imageTypeIs(imageType, wmf)) {
             throw new PdfException(KernelExceptionMessageConstant.NOT_A_WMF_IMAGE);
@@ -102,7 +136,6 @@ public class WmfImageData extends ImageData {
                 }
             }
         }
-
     }
     
     private static byte[] readImageType(byte[] bytes) {

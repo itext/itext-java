@@ -33,7 +33,7 @@ public class RawImageHelperTest extends ExtendedITextTest {
 
     @Test
     public void oneBitBlackPixelsTest() {
-        PngImageData pngImageData1 = new PngImageData(new byte[1]);
+        PngImageData pngImageData1 = new PngImageData(new byte[1], ImageMemoryLimit.DEFAULT);
         pngImageData1.setTypeCcitt(256);
         pngImageData1.setColorEncodingComponentsNumber(RawImageData.CCITT_BLACKIS1);
         RawImageHelper.updateImageAttributes(pngImageData1, null);
@@ -44,7 +44,7 @@ public class RawImageHelperTest extends ExtendedITextTest {
 
     @Test
     public void extraZeroBitsBeforeEncodedLineTest() {
-        PngImageData pngImageData1 = new PngImageData(new byte[1]);
+        PngImageData pngImageData1 = new PngImageData(new byte[1], ImageMemoryLimit.DEFAULT);
         pngImageData1.setTypeCcitt(256);
         pngImageData1.setColorEncodingComponentsNumber(RawImageData.CCITT_ENCODEDBYTEALIGN);
         RawImageHelper.updateImageAttributes(pngImageData1, null);
@@ -55,7 +55,7 @@ public class RawImageHelperTest extends ExtendedITextTest {
 
     @Test
     public void endOfLineBitsPresentTest() {
-        PngImageData pngImageData1 = new PngImageData(new byte[1]);
+        PngImageData pngImageData1 = new PngImageData(new byte[1], ImageMemoryLimit.DEFAULT);
         pngImageData1.setTypeCcitt(256);
         pngImageData1.setColorEncodingComponentsNumber(RawImageData.CCITT_ENDOFLINE);
         RawImageHelper.updateImageAttributes(pngImageData1, null);
@@ -66,7 +66,7 @@ public class RawImageHelperTest extends ExtendedITextTest {
 
     @Test
     public void endOfBlockPatternFalseTest() {
-        PngImageData pngImageData1 = new PngImageData(new byte[1]);
+        PngImageData pngImageData1 = new PngImageData(new byte[1], ImageMemoryLimit.DEFAULT);
         pngImageData1.setTypeCcitt(256);
         pngImageData1.setColorEncodingComponentsNumber(RawImageData.CCITT_ENDOFBLOCK);
         RawImageHelper.updateImageAttributes(pngImageData1, null);

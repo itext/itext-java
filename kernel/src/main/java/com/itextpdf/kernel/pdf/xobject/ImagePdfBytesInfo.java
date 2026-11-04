@@ -26,6 +26,9 @@ import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.io.codec.PngWriter;
 import com.itextpdf.io.codec.TIFFConstants;
 import com.itextpdf.io.codec.TiffWriter;
+import com.itextpdf.io.image.ImageMemoryLimit;
+import com.itextpdf.io.image.ImageMemoryQuota;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 import com.itextpdf.kernel.actions.data.ITextCoreProductData;
 import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
 import com.itextpdf.kernel.exceptions.PdfException;
@@ -122,14 +125,16 @@ class ImagePdfBytesInfo {
             data = applytransparency(data);
         }
 
+        ImageMemoryLimit imageMemoryLimit = properties.getImageMemoryLimit();
+        ImageMemoryQuota imageMemoryQuota = new ImageMemoryQuota(imageMemoryLimit.getMaxAllocationSize());
         ImageProcesser proc;
 
         if (outputFileType == OutputFileType.PNG) {
             proc = new PngImageProcessor(data, transparencyMask, palette, iccData, targetColorSpace, colorDepth, width,
-                    height);
+                    height, imageMemoryQuota);
         } else {
             proc = new TiffImageProcessor(data, transparencyMask, palette, iccData, targetColorSpace, colorDepth, width,
-                    height);
+                    height, imageMemoryQuota);
         }
         return proc.processImage();
     }
@@ -137,7 +142,7 @@ class ImagePdfBytesInfo {
     int getPngColorType() {
         if (outputFileType == OutputFileType.PNG) {
             PngImageProcessor proc = new PngImageProcessor(new byte[0], transparencyMask, palette, iccData,
-                    targetColorSpace, colorDepth, width, height);
+                    targetColorSpace, colorDepth, width, height, null);
             return proc.getColorTypeFromColorSpace(targetColorSpace).ordinal();
         }
         return -1;
@@ -432,17 +437,20 @@ class ImagePdfBytesInfo {
         private final int height;
         private final int colorDepth;
         private final byte[] iccProfile;
+        private final ImageMemoryQuota imageMemoryQuota;
 
         public TiffImageProcessor(byte[] imageData,
                 PdfImageXObject transparencyMask,
                 Palette palette, byte[] iccProfile,
                 PdfColorSpace colorSpace,
                 int colorDepth,
-                int width, int height) {
+                int width, int height,
+                ImageMemoryQuota imageMemoryQuota) {
             this.imageData = imageData;
             this.transparencyMask = transparencyMask;
             this.iccProfile = iccProfile;
             this.colorSpace = colorSpace;
+            this.imageMemoryQuota = imageMemoryQuota;
 
             this.colorDepth = colorDepth;
             this.width = width;
@@ -451,7 +459,7 @@ class ImagePdfBytesInfo {
 
         @Override
         public byte[] processImage() throws IOException {
-            java.io.ByteArrayOutputStream ms = new java.io.ByteArrayOutputStream();
+            MemoryLimitOutputStream ms = new MemoryLimitOutputStream(imageMemoryQuota);
             int samples = colorSpace.getNumberOfComponents();
             if (transparencyMask != null) {
                 samples++;
@@ -477,7 +485,7 @@ class ImagePdfBytesInfo {
             wr.addField(new TiffWriter.FieldRational(TIFFConstants.TIFFTAG_YRESOLUTION, new int[] {300, 1}));
             wr.addField(new TiffWriter.FieldShort(TIFFConstants.TIFFTAG_RESOLUTIONUNIT, TIFFConstants.RESUNIT_INCH));
             wr.addField(new TiffWriter.FieldAscii(TIFFConstants.TIFFTAG_SOFTWARE, TIFFTAG_SOFTWARE_VALUE));
-            java.io.ByteArrayOutputStream comp = new java.io.ByteArrayOutputStream();
+            MemoryLimitOutputStream comp = new MemoryLimitOutputStream(imageMemoryQuota);
             TiffWriter.compressLZW(comp, 2, imageData, height, samples, stride);
             byte[] buf = comp.toByteArray();
             wr.addField(new TiffWriter.FieldImage(buf));
@@ -499,18 +507,21 @@ class ImagePdfBytesInfo {
         private final int colorDepth;
         private final byte[] iccProfile;
         private final Palette palette;
+        private final ImageMemoryQuota imageMemoryQuota;
 
         public PngImageProcessor(byte[] imageData,
                 PdfImageXObject transparencyMask,
                 Palette palette, byte[] iccProfile,
                 PdfColorSpace colorSpace,
                 int colorDepth,
-                int width, int height) {
+                int width, int height,
+                ImageMemoryQuota imageMemoryQuota) {
             this.imageData = imageData;
             this.transparencyMask = transparencyMask;
             this.palette = palette;
             this.iccProfile = iccProfile;
             this.colorSpace = colorSpace;
+            this.imageMemoryQuota = imageMemoryQuota;
 
             this.colorDepth = colorDepth;
             this.width = width;
@@ -545,9 +556,10 @@ class ImagePdfBytesInfo {
 
         @Override
         public byte[] processImage() throws IOException {
-            java.io.ByteArrayOutputStream ms = new java.io.ByteArrayOutputStream();
+            ImageMemoryQuota quota = imageMemoryQuota;
+            MemoryLimitOutputStream ms = new MemoryLimitOutputStream(quota);
 
-            PngWriter png = new PngWriter(ms);
+            PngWriter png = new PngWriter(ms, quota);
             PngColorType colorType = getColorTypeFromColorSpace(colorSpace);
             png.writeHeader(width, height, colorDepth, colorType.ordinal());
             if (iccProfile != null) {

@@ -25,6 +25,7 @@ package com.itextpdf.io.image;
 import com.itextpdf.commons.utils.FileUtil;
 import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.io.codec.TIFFDirectory;
+import com.itextpdf.io.codec.TIFFField;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.source.RandomAccessFileOrArray;
 import com.itextpdf.io.source.RandomAccessSourceFactory;
@@ -44,13 +45,46 @@ import org.junit.jupiter.api.Tag;
 public class TiffTest extends ExtendedITextTest {
 
     private static final double DELTA = 1e-5;
+    private static final ImageMemoryLimit TRUSTED_LZW_LIMITS = new ImageMemoryLimit(512 * 1024 * 1024);
     public static final String SOURCE_FOLDER = "./src/test/resources/com/itextpdf/io/image/TiffTest/";
+
+    @Test
+    public void processImageRejectsNonTiffImageTest() {
+        ImageData image = ImageDataFactory.createRawImage(new byte[0]);
+
+        Assertions.assertThrows(IllegalArgumentException.class, () -> TiffImageHelper.processImage(image));
+    }
+
+    @Test
+    public void processImageRejectsInvalidPageTest() throws IOException {
+        byte[] bytes = Files.readAllBytes(Paths.get(SOURCE_FOLDER, "group4CompressionImage.tif"));
+        TiffImageData image = new TiffImageData(bytes, false, 0, false);
+
+        com.itextpdf.io.exceptions.IOException exception = Assertions.assertThrows(
+                com.itextpdf.io.exceptions.IOException.class, () -> TiffImageHelper.processImage(image));
+
+        Assertions.assertEquals(MessageFormatUtil.format(IoExceptionMessageConstant.PAGE_NUMBER_MUST_BE_GT_EQ_1),
+                exception.getMessage());
+    }
+
+    @Test
+    public void processDirectTiffImageTest() throws IOException {
+        byte[] bytes = Files.readAllBytes(Paths.get(SOURCE_FOLDER, "group4CompressionImage.tif"));
+        TiffImageData image = new TiffImageData(bytes, false, 1, true);
+
+        TiffImageHelper.processImage(image);
+
+        Assertions.assertEquals(1024, image.getWidth(), 0);
+        Assertions.assertEquals(768, image.getHeight(), 0);
+        Assertions.assertTrue(image.isInverted());
+        Assertions.assertEquals(RawImageData.CCITTG4, image.getTypeCcitt());
+    }
 
     @Test
     public void openTiff1() throws IOException {
         byte[] imageBytes = StreamUtil.inputStreamToArray(FileUtil.getInputStreamForFile(SOURCE_FOLDER + "WP_20140410_001.tif"));
         // Test a more specific entry point
-        ImageData img = ImageDataFactory.createTiff(imageBytes, false, 1, false);
+        ImageData img = ImageDataFactory.createTiff(imageBytes, false, 1, false, TRUSTED_LZW_LIMITS);
         Assertions.assertEquals(2592, img.getWidth(), 0);
         Assertions.assertEquals(1456, img.getHeight(), 0);
         Assertions.assertEquals(8, img.getBpc());
@@ -75,7 +109,7 @@ public class TiffTest extends ExtendedITextTest {
 
     @Test
     public void openTiff4() throws IOException {
-        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_negate.tiff");
+        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_negate.tiff", TRUSTED_LZW_LIMITS);
 
         Assertions.assertEquals(2592, img.getWidth(), 0);
         Assertions.assertEquals(1456, img.getHeight(), 0);
@@ -84,7 +118,7 @@ public class TiffTest extends ExtendedITextTest {
 
     @Test
     public void openTiff5() throws IOException {
-        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_year1900.tiff");
+        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_year1900.tiff", TRUSTED_LZW_LIMITS);
 
         Assertions.assertEquals(2592, img.getWidth(), 0);
         Assertions.assertEquals(1456, img.getHeight(), 0);
@@ -93,7 +127,7 @@ public class TiffTest extends ExtendedITextTest {
 
     @Test
     public void openTiff6() throws IOException {
-        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_year1980.tiff");
+        ImageData img = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_year1980.tiff", TRUSTED_LZW_LIMITS);
 
         Assertions.assertEquals(2592, img.getWidth(), 0);
         Assertions.assertEquals(1456, img.getHeight(), 0);
@@ -101,13 +135,74 @@ public class TiffTest extends ExtendedITextTest {
     }
 
     @Test
+    public void cumulativeLzwAllocationsStayWithinConfiguredQuotaTest() throws IOException {
+        ImageData image = ImageDataFactory.create(SOURCE_FOLDER + "WP_20140410_001_negate.tiff",
+                new ImageMemoryLimit(200 * 1024 * 1024));
+        Assertions.assertTrue(image.getImageMemoryQuota().getUsedSize() <= 200 * 1024 * 1024);
+        Assertions.assertEquals(2592, image.getWidth(), 0);
+        Assertions.assertEquals(1456, image.getHeight(), 0);
+    }
+
+    @Test
     public void getStringDataFromTiff() throws IOException {
         byte[] bytes = Files.readAllBytes(Paths.get(SOURCE_FOLDER, "img_cmyk.tif"));
-        TIFFDirectory dir = new TIFFDirectory(new RandomAccessFileOrArray(
-                new RandomAccessSourceFactory().createSource(bytes)), 0);
+        RandomAccessFileOrArray stream = new RandomAccessFileOrArray(
+                new RandomAccessSourceFactory().createSource(bytes));
+        TIFFDirectory dir = new TIFFDirectory(stream, 0,
+                new ImageMemoryQuota(stream.length(), ImageMemoryLimit.DEFAULT));
         String[] stringArray = new String[] {"iText? 7.1.7-SNAPSHOT ?2000-2019 iText Group NV (AGPL-version)\u0000"};
 
         Assertions.assertArrayEquals(stringArray, dir.getField(305).getAsStrings());
+    }
+
+    @Test
+    public void tiffFieldShortAccessorTest() {
+        TIFFField shortField = new TIFFField(2, TIFFField.TIFF_SHORT, 1, new char[] {(char) 0xffff});
+
+        Assertions.assertEquals(65535, shortField.getAsInt(0));
+    }
+
+    @Test
+    public void tiffFieldRationalAccessorTest() {
+        TIFFField rationalField = new TIFFField(3, TIFFField.TIFF_RATIONAL, 1,
+                new long[][] {{3, 2}});
+
+        Assertions.assertEquals(1.5, rationalField.getAsDouble(0), DELTA);
+    }
+
+    @Test
+    public void tiffFieldSignedRationalAccessorTest() {
+        TIFFField signedRationalField = new TIFFField(4, TIFFField.TIFF_SRATIONAL, 1,
+                new int[][] {{-3, 2}});
+
+        Assertions.assertEquals(-1.5f, signedRationalField.getAsFloat(0), DELTA);
+    }
+
+    @Test
+    public void tiffDirectoryMetadataAndPageCountTest() throws IOException {
+        byte[] bytes = Files.readAllBytes(Paths.get(SOURCE_FOLDER, "img_cmyk.tif"));
+        RandomAccessFileOrArray stream = new RandomAccessFileOrArray(
+                new RandomAccessSourceFactory().createSource(bytes));
+        TIFFDirectory directory = new TIFFDirectory(stream, 0,
+                new ImageMemoryQuota(stream.length(), ImageMemoryLimit.DEFAULT));
+
+        Assertions.assertEquals(1, TiffImageData.getNumberOfPages(bytes));
+        Assertions.assertTrue(directory.getNumEntries() > 0);
+        Assertions.assertTrue(directory.isTagPresent(305));
+        Assertions.assertNotNull(directory.getField(305));
+        Assertions.assertEquals(directory.getNumEntries(), directory.getFields().length);
+        Assertions.assertEquals(4, directory.getFieldAsLong(277));
+        Assertions.assertTrue(directory.getTags().length > 0);
+        Assertions.assertEquals(0, directory.getNextIFDOffset());
+    }
+
+    @Test
+    public void tiffImageHelperLoadsAdditionalFixture() throws IOException {
+        ImageData image = ImageDataFactory.create(SOURCE_FOLDER + "img_cmyk.tif");
+
+        Assertions.assertEquals(ImageType.TIFF, image.getOriginalType());
+        Assertions.assertEquals(8, image.getBpc());
+        Assertions.assertEquals(4, image.getColorEncodingComponentsNumber());
     }
 
     @Test

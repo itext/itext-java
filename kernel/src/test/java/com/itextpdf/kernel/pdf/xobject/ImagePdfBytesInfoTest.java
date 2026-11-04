@@ -22,6 +22,7 @@
  */
 package com.itextpdf.kernel.pdf.xobject;
 
+import com.itextpdf.io.image.ImageMemoryLimit;
 import com.itextpdf.kernel.pdf.PdfDictionary;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfName;
@@ -95,6 +96,17 @@ public class ImagePdfBytesInfoTest extends ExtendedITextTest {
         try (PdfDocument pdfDoc = new PdfDocument(new PdfReader(SOURCE_FOLDER + "calgray.pdf"))) {
             int pngColorType = getPngColorTypeFromObject(pdfDoc, 1, "Im0");
             Assertions.assertEquals(0, pngColorType);
+        }
+    }
+
+    @Test
+    public void customImageMemoryLimitAllowsExtractionTest() throws IOException {
+        try (PdfDocument pdfDoc = new PdfDocument(new PdfReader(SOURCE_FOLDER + "calRgb16bpc.pdf"))) {
+            PdfImageXObject img = getPdfImageCObject(pdfDoc, 1, "Im0");
+            ImageBytesRetrievalProperties properties = ImageBytesRetrievalProperties.getApplyFiltersOnly();
+            properties.setImageMemoryLimit(new ImageMemoryLimit(1024 * 1024));
+            byte[] imageBytes = img.getImageBytes(properties);
+            Assertions.assertTrue(imageBytes.length > 0);
         }
     }
 

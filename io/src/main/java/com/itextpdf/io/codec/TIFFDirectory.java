@@ -48,6 +48,8 @@ package com.itextpdf.io.codec;
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.source.RandomAccessFileOrArray;
+import com.itextpdf.io.image.ImageMemoryLimit;
+import com.itextpdf.io.image.ImageMemoryQuota;
 
 import java.io.EOFException;
 import java.util.ArrayList;
@@ -77,7 +79,7 @@ import java.util.Map;
  * @see TIFFField
  */
 public class TIFFDirectory {
-
+    private ImageMemoryQuota imageMemoryQuota;
 
     /**
      * A boolean storing the endianness of the stream.
@@ -109,12 +111,6 @@ public class TIFFDirectory {
      */
     long nextIFDOffset = 0;
 
-    /**
-     * The default constructor.
-     */
-    TIFFDirectory() {
-    }
-
     private static boolean isValidEndianTag(int endian) {
         return endian == 0x4949 || endian == 0x4d4d;
     }
@@ -123,16 +119,34 @@ public class TIFFDirectory {
      * Constructs a TIFFDirectory from a SeekableStream.
      * The directory parameter specifies which directory to read from
      * the linked list present in the stream; directory 0 is normally
-     * read but it is possible to store multiple images in a single
+     * read, but it is possible to store multiple images in a single
      * TIFF file by maintaining multiple directories.
      *
      * @param stream    a SeekableStream to read from.
      * @param directory the index of the directory to read.
+     *
      * @throws java.io.IOException in case of any I/O error.
+     *
+     * @deprecated use {@link TIFFDirectory#TIFFDirectory(RandomAccessFileOrArray, int, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public TIFFDirectory(RandomAccessFileOrArray stream, int directory)
             throws java.io.IOException {
+        this(stream, directory, new ImageMemoryQuota(stream.length(), ImageMemoryLimit.DEFAULT));
+    }
 
+    /**
+     * Reads a directory as part of an existing image quota.
+     *
+     * @param stream encoded input
+     * @param directory directory index
+     * @param quota shared image quota
+     *
+     * @throws java.io.IOException in case of any IOException error.
+     */
+    public TIFFDirectory(RandomAccessFileOrArray stream, int directory, ImageMemoryQuota quota)
+            throws java.io.IOException {
+        this.imageMemoryQuota = quota;
         long global_save_offset = stream.getPosition();
         long ifd_offset;
 
@@ -176,16 +190,20 @@ public class TIFFDirectory {
      * private IFDs within a TIFF file that are not part of the normal
      * sequence of IFDs.
      *
-     * @param stream     a SeekableStream to read from.
-     * @param ifd_offset the long byte offset of the directory.
+     * @param stream     a SeekableStream to read from
+     * @param ifd_offset the long byte offset of the directory
      * @param directory  the index of the directory to read beyond the
      *                   one at the current stream offset; zero indicates the IFD
-     *                   at the current offset.
+     *                   at the current offset
+     *
      * @throws           java.io.IOException in case of any I/O error.
+     *
+     * @deprecated use {@link TIFFDirectory#TIFFDirectory(RandomAccessFileOrArray, int, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public TIFFDirectory(RandomAccessFileOrArray stream, long ifd_offset, int directory)
             throws java.io.IOException {
-
+        this.imageMemoryQuota = new ImageMemoryQuota(stream.length(), ImageMemoryLimit.DEFAULT);
         long global_save_offset = stream.getPosition();
         stream.seek(0L);
         int endian = stream.readUnsignedShort();
@@ -270,6 +288,10 @@ public class TIFFDirectory {
         IFDOffset = stream.getPosition();
 
         numEntries = readUnsignedShort(stream);
+        // Account for the array of field references. Each field's structural
+        // overhead and value storage are charged once its type is known.
+        imageMemoryQuota.acquireMemory(TIFFField.ARRAY_HEADER_SIZE);
+        imageMemoryQuota.acquireMemory(numEntries, 8);
         fields = new TIFFField[numEntries];
 
         for (i = 0; i < numEntries && nextTagOffset < maxOffset; i++) {
@@ -278,13 +300,16 @@ public class TIFFDirectory {
             int count = (int) readUnsignedInt(stream);
             boolean processTag = true;
 
-            // The place to return to to read the next tag
+            // The place to return to read the next tag
             nextTagOffset = stream.getPosition() + 4;
 
             try {
                 // If the tag data can't fit in 4 bytes, the next 4 bytes
                 // contain the starting offset of the data
-                if (count * sizeOfType[type] > 4) {
+                if (type <= 0 || type >= sizeOfType.length) {
+                    processTag = false;
+                }
+                if (processTag && count * sizeOfType[type] > 4) {
                     long valueOffset = readUnsignedInt(stream);
 
                     // bounds check offset for EOF
@@ -301,6 +326,8 @@ public class TIFFDirectory {
             }
 
             if (processTag) {
+                imageMemoryQuota.acquireMemory(TIFFField.sizeOf(type, count));
+
                 fieldIndex.put(tag, i);
                 Object obj = null;
 
@@ -328,9 +355,9 @@ public class TIFFDirectory {
                                 prevIndex = index;
                             }
 
-                            count = v.size();
-                            String[] strings = new String[count];
-                            for (int c = 0; c < count; c++) {
+                            int numOfStrings = v.size();
+                            String[] strings = new String[numOfStrings];
+                            for (int c = 0; c < numOfStrings; c++) {
                                 strings[c] = v.get(c);
                             }
 

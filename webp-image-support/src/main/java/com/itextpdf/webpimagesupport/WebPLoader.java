@@ -25,6 +25,7 @@ package com.itextpdf.webpimagesupport;
 import com.itextpdf.io.image.ImageData;
 import com.itextpdf.io.image.AbstractWebPLoader;
 import com.itextpdf.io.image.ImageDataFactory;
+import com.itextpdf.io.image.ImageMemoryLimit;
 
 import java.net.URL;
 
@@ -48,6 +49,7 @@ final class WebPLoader extends AbstractWebPLoader {
      * {@inheritDoc}
      */
     @Override
+    @Deprecated
     protected ImageData getImageData(byte[] bytes) {
         return new WebPImageData(bytes);
     }
@@ -56,8 +58,25 @@ final class WebPLoader extends AbstractWebPLoader {
      * {@inheritDoc}
      */
     @Override
+    @Deprecated
     protected ImageData getImageData(URL url) {
         return new WebPImageData(url);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected ImageData getImageData(byte[] bytes, ImageMemoryLimit limits) {
+        return new WebPImageData(bytes, limits);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected ImageData getImageData(URL url, ImageMemoryLimit limits) {
+        return new WebPImageData(url, limits);
     }
 
     /**

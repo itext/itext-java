@@ -33,17 +33,43 @@ public class JpegImageData extends ImageData {
      * Creates JPEG image data to be loaded from a URL.
      *
      * @param url source URL, not {@code null}
+     *
+     * @deprecated use {@link #JpegImageData(URL, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected JpegImageData(URL url) {
-        super(url, ImageType.JPEG);
+        this(url, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JPEG image data to be loaded from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param limits memory limits for the image
+     */
+    protected JpegImageData(URL url, ImageMemoryLimit limits) {
+        super(url, ImageType.JPEG, limits);
     }
 
     /**
      * Creates JPEG image data from encoded bytes.
      *
      * @param bytes encoded JPEG bytes; the array is retained
+     *
+     * @deprecated use {@link #JpegImageData(byte[], ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected JpegImageData(byte[] bytes) {
-        super(bytes, ImageType.JPEG);
+        this(bytes, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates JPEG image data from encoded bytes.
+     *
+     * @param bytes encoded JPEG bytes; the array is retained
+     * @param limits memory limits for the image
+     */
+    protected JpegImageData(byte[] bytes, ImageMemoryLimit limits) {
+        super(bytes, ImageType.JPEG, limits);
     }
 }

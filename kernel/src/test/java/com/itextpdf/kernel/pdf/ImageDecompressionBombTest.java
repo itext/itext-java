@@ -81,7 +81,7 @@ public class ImageDecompressionBombTest extends ExtendedITextTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("bombImagesSource")
     public void bombImagesTest(String fileName) {
-        Assertions.assertThrows(IOException.class, () -> processImage(fileName));
+        Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class, () -> processImage(fileName));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -91,7 +91,7 @@ public class ImageDecompressionBombTest extends ExtendedITextTest {
         // decompression bombs rather than the one shown in processImage.
         // Images tested here can be read without OOM, but we still throw and can't distinguish them from the ones
         // tested in bombImagesTest.
-        Assertions.assertThrows(IOException.class, () -> processImage(fileName));
+        Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class, () -> processImage(fileName));
     }
 
     @Disabled("DEVSIX-9835: OutOfMemoryError when processing PNG images with small reported dimensions but large actual data")
@@ -123,7 +123,7 @@ public class ImageDecompressionBombTest extends ExtendedITextTest {
         long pixels = width * height;
 
         if (pixels > 2_000_000L) {
-            throw new IOException("Image is too large to be processed safely: " + pixels + " pixels");
+            throw new com.itextpdf.io.exceptions.IOException("Image is too large to be processed safely: " + pixels + " pixels");
         }
 
         // It really fails only for png and tiff

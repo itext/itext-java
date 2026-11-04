@@ -23,12 +23,16 @@
 package com.itextpdf.io.image;
 
 import com.itextpdf.commons.utils.FileUtil;
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.source.DeflaterOutputStream;
 import com.itextpdf.io.util.StreamUtil;
 import com.itextpdf.io.util.UrlUtil;
 import com.itextpdf.test.ExtendedITextTest;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -36,6 +40,19 @@ import org.junit.jupiter.api.Tag;
 @Tag("UnitTest")
 public class PngTest extends ExtendedITextTest {
     private static final String sourceFolder = "./src/test/resources/com/itextpdf/io/image/PngTest/";
+
+    @Test
+    public void invalidBitDepthImageTest() throws IOException {
+        byte[] imageBytes;
+        try (InputStream inputStream = FileUtil.getInputStreamForFile(sourceFolder + "grayscale8Bpc.png")) {
+            imageBytes = StreamUtil.inputStreamToArray(inputStream);
+        }
+        imageBytes[24] = 3;
+
+        com.itextpdf.io.exceptions.IOException exception = Assertions.assertThrows(
+                com.itextpdf.io.exceptions.IOException.class, () -> ImageDataFactory.createPng(imageBytes));
+        Assertions.assertEquals(IoExceptionMessageConstant.INVALID_IMAGE_HEADER, exception.getMessage());
+    }
 
     @Test
     public void grayscale8BpcDepthImageTest() throws IOException {
@@ -276,7 +293,8 @@ public class PngTest extends ExtendedITextTest {
 
     @Test
     public void size300Px72DpiImageTest() throws IOException {
-        ImageData img = ImageDataFactory.create(sourceFolder + "size300Px72Dpi.png");
+        ImageData img = ImageDataFactory.create(sourceFolder + "size300Px72Dpi.png",
+                new ImageMemoryLimit(1024 * 1024 * 1024));
         Assertions.assertEquals(ImageType.PNG, img.getOriginalType());
         Assertions.assertEquals(300, img.getWidth(), 0);
         Assertions.assertEquals(300, img.getHeight(), 0);
@@ -287,7 +305,8 @@ public class PngTest extends ExtendedITextTest {
     @Test
     public void size300Px300DpiImageTest() throws IOException {
         // Test a more specific entry point
-        ImageData img = ImageDataFactory.createPng(UrlUtil.toURL(sourceFolder + "size300Px300Dpi.png"));
+        ImageData img = ImageDataFactory.createPng(UrlUtil.toURL(sourceFolder + "size300Px300Dpi.png"),
+                new ImageMemoryLimit(1024 * 1024 * 1024));
         Assertions.assertEquals(ImageType.PNG, img.getOriginalType());
         Assertions.assertEquals(300, img.getWidth(), 0);
         Assertions.assertEquals(300, img.getHeight(), 0);
@@ -318,5 +337,76 @@ public class PngTest extends ExtendedITextTest {
             Assertions.assertEquals(0.15f, pngChromaticities.getXB(), 0.0001f);
             Assertions.assertEquals(0.06f, pngChromaticities.getYB(), 0.0001f);
         }
+    }
+
+    @Test
+    public void allPngFiltersAreDecodedTest() throws IOException {
+        byte[] scanlines = {
+                0, 1, 2, 3, 4,
+                1, 3, 2, 1, 1,
+                2, 1, 1, 1, 1,
+                3, 1, 1, 1, 1,
+                4, 1, 1, 1, 1
+        };
+        byte[] imageBytes = png(ihdr(1, 5, 8, 2), chunk("IDAT", deflate(scanlines)), chunk("IEND", new byte[0]));
+        ImageData image = ImageDataFactory.createPng(imageBytes);
+        Assertions.assertEquals(26, image.getData().length);
+    }
+
+    @Test
+    public void truncatedIccpProfileNameIsRejectedTest() {
+        // The iCCP profile name is never NUL-terminated and the stream ends inside it.
+        byte[] imageBytes = png(ihdr(1, 1, 8, 0),
+                chunk("iCCP", "profile".getBytes(StandardCharsets.US_ASCII)));
+
+        Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class,
+                () -> ImageDataFactory.createPng(imageBytes));
+    }
+
+    private static byte[] deflate(byte[] data) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (DeflaterOutputStream deflater = new DeflaterOutputStream(out)) {
+            deflater.write(data);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] png(byte[]... chunks) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] signature = {(byte) 0x89,(byte) 'P',(byte) 'N',(byte) 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+        out.write(signature, 0, signature.length);
+        for (byte[] chunk : chunks) {
+            out.write(chunk, 0, chunk.length);
+        }
+        return out.toByteArray();
+    }
+
+    private static byte[] ihdr(int width, int height, int bitDepth, int colorType) {
+        ByteArrayOutputStream data = new ByteArrayOutputStream(13);
+        writeInt(data, width);
+        writeInt(data, height);
+        data.write(bitDepth);
+        data.write(colorType);
+        data.write(0);
+        data.write(0);
+        data.write(0);
+        return chunk("IHDR", data.toByteArray());
+    }
+
+    private static byte[] chunk(String type, byte[] data) {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream(4 + 4 + data.length + 4);
+        writeInt(buffer, data.length);
+        byte[] typeBytes = type.getBytes(StandardCharsets.US_ASCII);
+        buffer.write(typeBytes, 0, typeBytes.length);
+        buffer.write(data, 0, data.length);
+        writeInt(buffer, -1);
+        return buffer.toByteArray();
+    }
+
+    private static void writeInt(ByteArrayOutputStream output, int value) {
+        output.write(value >>> 24);
+        output.write(value >>> 16);
+        output.write(value >>> 8);
+        output.write(value);
     }
 }

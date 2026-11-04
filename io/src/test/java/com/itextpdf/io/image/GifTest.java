@@ -72,6 +72,22 @@ public class GifTest extends ExtendedITextTest {
     }
 
     @Test
+    public void gifImageSpecificFrameWithLimitTest() throws IOException, java.io.IOException {
+        String imageFilePath = sourceFolder + "image-2frames.gif";
+        ImageMemoryLimit limits = new ImageMemoryLimit(200 * 1024 * 1024);
+        try (InputStream file = FileUtil.getInputStreamForFile(imageFilePath)) {
+            byte[] fileContent = StreamUtil.inputStreamToArray(file);
+            ImageData imageFromBytes = ImageDataFactory.createGifFrame(fileContent, 2, limits);
+            ImageData imageFromUrl = ImageDataFactory.createGifFrame(UrlUtil.toURL(imageFilePath), 2, limits);
+
+            Assertions.assertEquals(100, (int) imageFromBytes.getWidth());
+            Assertions.assertEquals(100, (int) imageFromUrl.getHeight());
+            Assertions.assertEquals(limits.getMaxAllocationSize(), imageFromBytes.getImageMemoryQuota().getMaxSize());
+            Assertions.assertEquals(limits.getMaxAllocationSize(), imageFromUrl.getImageMemoryQuota().getMaxSize());
+        }
+    }
+
+    @Test
     public void gifImageReadingAllFramesTest() throws IOException, java.io.IOException {
         String imageFilePath = sourceFolder + "image-2frames.gif";
         try (InputStream file = FileUtil.getInputStreamForFile(imageFilePath)) {

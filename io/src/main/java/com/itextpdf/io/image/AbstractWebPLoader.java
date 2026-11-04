@@ -42,7 +42,11 @@ public abstract class AbstractWebPLoader {
      * @param bytes raw bytes to create WebP image data from
      *
      * @return a new WebP {@link ImageData} from raw bytes
+     *
+     * @deprecated Use {@link #getImageData(byte[], ImageMemoryLimit)},
+     * which will be become abstract in the future, instead
      */
+    @Deprecated
     protected abstract ImageData getImageData(byte[] bytes);
 
     /**
@@ -51,8 +55,36 @@ public abstract class AbstractWebPLoader {
      * @param url URL to create WebP image data from
      *
      * @return a new WebP {@link ImageData} from URL
+     *
+     * @deprecated Use {@link #getImageData(URL, ImageMemoryLimit)},
+     * which will be become abstract in the future, instead
      */
+    @Deprecated
     protected abstract ImageData getImageData(URL url);
+
+    /**
+     * Reads WebP bytes with explicit limits.
+     *
+     * @param bytes encoded input
+     * @param limits allocation limit
+     *
+     * @return image data
+     */
+    protected ImageData getImageData(byte[] bytes, ImageMemoryLimit limits) {
+        return getImageData(bytes);
+    }
+
+    /**
+     * Reads a WebP URL with explicit limits.
+     *
+     * @param url input URL
+     * @param limits allocation limit
+     *
+     * @return image data
+     */
+    protected ImageData getImageData(URL url, ImageMemoryLimit limits) {
+        return getImageData(url);
+    }
 
     /**
      * Checks if webp-image-support module is loaded.

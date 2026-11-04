@@ -22,12 +22,13 @@
  */
 package com.itextpdf.io.util;
 
-import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+import com.itextpdf.io.image.ImageMemoryLimit;
+import com.itextpdf.io.image.ImageMemoryQuota;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
@@ -35,12 +36,9 @@ import java.util.zip.InflaterInputStream;
 
 /**
  * This file is a helper class for internal usage only.
- * Be aware that its API and functionality may be changed in future.
+ * Be aware that its API and functionality may be changed in the future.
  */
 public final class FilterUtil {
-
-    /** The Logger instance. */
-    private static final LazyLogger LOGGER = new LazyLogger(FilterUtil.class);
 
     private FilterUtil() {
     }
@@ -53,30 +51,39 @@ public final class FilterUtil {
      *               to try to read a corrupted stream
      *
      * @return the decoded data
+     *
+     * @deprecated use {@link FilterUtil#flateDecode(byte[], boolean, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public static byte[] flateDecode(byte[] input, boolean strict) {
+        return flateDecode(input, strict, new ImageMemoryQuota(input.length, ImageMemoryLimit.DEFAULT));
+    }
+
+    /**
+     * Decodes deflate data using the same cumulative quota as the surrounding image decoder.
+     *
+     * @param input compressed bytes
+     * @param strict whether malformed data should be rejected
+     * @param quota image scoped quota
+     *
+     * @return decoded bytes, or {@code null} for malformed data in strict mode
+     */
+    public static byte[] flateDecode(byte[] input, boolean strict, ImageMemoryQuota quota) {
         ByteArrayInputStream stream = new ByteArrayInputStream(input);
-        InflaterInputStream zip = new InflaterInputStream(stream);
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        byte[] b = new byte[strict ? 4092 : 1];
-        try {
+        MemoryLimitOutputStream output = new MemoryLimitOutputStream(quota);
+        int bufferSize = strict ? 1024 : 1;
+        quota.acquireMemory(bufferSize);
+        byte[] b = new byte[bufferSize];
+        try (InflaterInputStream zip = new InflaterInputStream(stream)) {
             int n;
-            while ((n = zip.read(b)) >= 0) {
+            while ((n = zip.read(b)) > 0) {
                 output.write(b, 0, n);
             }
-            zip.close();
-            output.close();
             return output.toByteArray();
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
             return strict ? null : output.toByteArray();
-        }finally {
-            try {
-                zip.close();
-                output.close();
-            }catch(Exception e){
-                //Log the error
-                LOGGER.error(() -> e.getMessage(),e);
-            }
         }
     }
 
@@ -86,11 +93,20 @@ public final class FilterUtil {
      * @param input the input data
      *
      * @return the decoded data
+     *
+     * @deprecated use {@link FilterUtil#flateDecode(byte[], boolean, ImageMemoryQuota)} instead
      */
+    @Deprecated
     public static byte[] flateDecode(byte[] input) {
-        byte[] b = flateDecode(input, true);
-        if (b == null)
-            return flateDecode(input, false);
+        if (input.length == 0) {
+            return new byte[0];
+        }
+
+        ImageMemoryQuota quota = new ImageMemoryQuota(input.length, ImageMemoryLimit.DEFAULT);
+        byte[] b = flateDecode(input, true, quota);
+        if (b == null) {
+            return flateDecode(input, false, quota);
+        }
         return b;
     }
 
@@ -105,9 +121,14 @@ public final class FilterUtil {
         Inflater inflater = new Inflater();
         inflater.setInput(deflated);
         try {
-            inflater.inflate(inflated);
+            int inflatedBytes = inflater.inflate(inflated);
+            if (inflatedBytes != inflated.length || !inflater.finished()) {
+                throw new DataFormatException();
+            }
         } catch (DataFormatException dfe) {
             throw new IOException(IoExceptionMessageConstant.CANNOT_INFLATE_TIFF_IMAGE);
+        } finally {
+            inflater.end();
         }
     }
 

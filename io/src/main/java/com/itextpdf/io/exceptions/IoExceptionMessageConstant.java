@@ -81,6 +81,10 @@ public final class IoExceptionMessageConstant {
             "Compression jpeg is only supported with a single strip. This image has {0} strips.";
     public static final String CORRUPTED_JFIF_MARKER = "{0} corrupted jfif marker.";
     public static final String DIRECTORY_NUMBER_IS_TOO_LARGE = "Directory number is too large.";
+    public static final String DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED =
+            "During decompression a single stream occupied more memory than allowed ({0} bytes).";
+    public static final String DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_THAN_MAX_INTEGER_VALUE =
+            "During decompression a single stream occupied more than a maximum integer value.";
     public static final String EOL_CODE_WORD_ENCOUNTERED_IN_BLACK_RUN = "EOL code word encountered in Black run.";
     public static final String EOL_CODE_WORD_ENCOUNTERED_IN_WHITE_RUN = "EOL code word encountered in White run.";
     public static final String ERROR_AT_FILE_POINTER = "Error at file pointer {0}.";
@@ -109,6 +113,11 @@ public final class IoExceptionMessageConstant {
             "ICC profile contains {0} components, while the image data contains {1} components.";
     public static final String ILLEGAL_VALUE_FOR_PREDICTOR_IN_TIFF_FILE = "Illegal value for predictor in TIFF file.";
     public static final String IMAGE_FORMAT_CANNOT_BE_RECOGNIZED = "Image format cannot be recognized.";
+    public static final String IMAGE_ALLOCATION_EXCEEDS_LIMIT =
+            "Image decoder allocation exceeds the allowed memory limit ({0} bytes).";
+    public static final String IMAGE_ALLOCATION_EXCEEDS_INT_CALCULATION =
+            "Image decoder calculation exceeds max integer value.";
+    public static final String INVALID_IMAGE_HEADER = "Invalid image header dimensions, count or length.";
     public static final String IMAGE_IS_NOT_A_MASK_YOU_MUST_CALL_IMAGE_DATA_MAKE_MASK =
             "Image is not a mask. You must call ImageData#makeMask().";
     public static final String IMAGE_MAGICK_OUTPUT_IS_NULL = "ImageMagick process output is null.";

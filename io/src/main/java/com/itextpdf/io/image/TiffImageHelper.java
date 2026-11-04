@@ -32,7 +32,7 @@ import com.itextpdf.io.colors.IccProfile;
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.font.PdfEncodings;
-import com.itextpdf.io.source.ByteArrayOutputStream;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 import com.itextpdf.io.source.DeflaterOutputStream;
 import com.itextpdf.io.source.IRandomAccessSource;
 import com.itextpdf.io.source.RandomAccessFileOrArray;
@@ -87,7 +87,7 @@ class TiffImageHelper {
         if (page < 1)
             throw new IOException(IoExceptionMessageConstant.PAGE_NUMBER_MUST_BE_GT_EQ_1);
         try {
-            TIFFDirectory dir = new TIFFDirectory(s, page - 1);
+            TIFFDirectory dir = new TIFFDirectory(s, page - 1, tiff.image.getImageMemoryQuota());
             if (dir.isTagPresent(TIFFConstants.TIFFTAG_TILEWIDTH))
                 throw new IOException(IoExceptionMessageConstant.TILES_ARE_NOT_SUPPORTED);
             int compression = TIFFConstants.COMPRESSION_NONE;
@@ -137,8 +137,8 @@ class TiffImageHelper {
                 rowsStrip = (int) dir.getFieldAsLong(TIFFConstants.TIFFTAG_ROWSPERSTRIP);
             if (rowsStrip <= 0 || rowsStrip > h)
                 rowsStrip = h;
-            long[] offset = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPOFFSETS);
-            long[] size = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPBYTECOUNTS);
+            long[] offset = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPOFFSETS, tiff.image.getImageMemoryQuota());
+            long[] size = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPBYTECOUNTS, tiff.image.getImageMemoryQuota());
 
             // some TIFF producers are really lousy, so...
             if ((size == null || (size.length == 1 && (size[0] == 0 || size[0] + offset[0] > s.length()))) && h == rowsStrip) {
@@ -184,22 +184,26 @@ class TiffImageHelper {
 
             //single strip, direct
             if (direct && rowsStrip == h) {
-                byte[] im = new byte[(int) size[0]];
+                int imageSize = tiff.image.getImageMemoryQuota().acquireMemory(size[0]);
+                byte[] im = new byte[imageSize];
                 s.seek(offset[0]);
                 s.readFully(im);
                 RawImageHelper.updateRawImageParameters(tiff.image, w, h, false, imagecomp, parameters, im, null);
                 tiff.image.setInverted(true);
             } else {
                 int rowsLeft = h;
-                CCITTG4Encoder g4 = new CCITTG4Encoder(w);
+                CCITTG4Encoder g4 = new CCITTG4Encoder(w, tiff.image.getImageMemoryQuota());
                 for (int k = 0; k < offset.length; ++k) {
-                    byte[] im = new byte[(int) size[k]];
+                    int imageSize = tiff.image.getImageMemoryQuota().acquireMemory(size[k]);
+                    byte[] im = new byte[imageSize];
                     s.seek(offset[k]);
                     s.readFully(im);
                     int height = Math.min(rowsStrip, rowsLeft);
-                    TIFFFaxDecoder decoder = new TIFFFaxDecoder(fillOrder, w, height);
+                    TIFFFaxDecoder decoder = new TIFFFaxDecoder(fillOrder, w, height,
+                            tiff.image.getImageMemoryQuota());
                     decoder.setRecoverFromImageError(recoverFromImageError);
-                    byte[] outBuf = new byte[(w + 7) / 8 * height];
+                    int outputSize = tiff.image.getImageMemoryQuota().acquireMemory((long) (w + 7) / 8 * height);
+                    byte[] outBuf = new byte[outputSize];
                     switch (compression) {
                         case TIFFConstants.COMPRESSION_CCITTRLEW:
                         case TIFFConstants.COMPRESSION_CCITTRLE:
@@ -221,7 +225,8 @@ class TiffImageHelper {
                                         throw e;
                                     // repeat of reading the tiff directly (the if section of this if else structure)
                                     // copy pasted to avoid making a method with 10 tiff
-                                    im = new byte[(int) size[0]];
+                                    imageSize = tiff.image.getImageMemoryQuota().acquireMemory(size[0]);
+                                    im = new byte[imageSize];
                                     s.seek(offset[0]);
                                     s.readFully(im);
                                     RawImageHelper.updateRawImageParameters(tiff.image, w, h, false, imagecomp, parameters, im, null);
@@ -356,8 +361,8 @@ class TiffImageHelper {
                 rowsStrip = (int) dir.getFieldAsLong(TIFFConstants.TIFFTAG_ROWSPERSTRIP);
             if (rowsStrip <= 0 || rowsStrip > h)
                 rowsStrip = h;
-            long[] offset = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPOFFSETS);
-            long[] size = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPBYTECOUNTS);
+            long[] offset = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPOFFSETS, tiff.image.getImageMemoryQuota());
+            long[] size = getArrayLongShort(dir, TIFFConstants.TIFFTAG_STRIPBYTECOUNTS, tiff.image.getImageMemoryQuota());
 
             // some TIFF producers are really lousy, so...
             if ((size == null || (size.length == 1 && (size[0] == 0 || size[0] + offset[0] > s.length()))) && h == rowsStrip) {
@@ -376,23 +381,23 @@ class TiffImageHelper {
                 }
             }
             if (compression == TIFFConstants.COMPRESSION_LZW) {
-                lzwDecoder = new TIFFLZWDecoder(w, predictor, samplePerPixel);
+                lzwDecoder = new TIFFLZWDecoder(w, predictor, samplePerPixel, tiff.image.getImageMemoryQuota());
             }
             int rowsLeft = h;
-            ByteArrayOutputStream stream = null;
-            ByteArrayOutputStream mstream = null;
+            MemoryLimitOutputStream stream = null;
+            MemoryLimitOutputStream mstream = null;
             DeflaterOutputStream zip = null;
             DeflaterOutputStream mzip = null;
             if (extraSamples > 0) {
-                mstream = new ByteArrayOutputStream();
+                mstream = new MemoryLimitOutputStream(tiff.image.getImageMemoryQuota());
                 mzip = new DeflaterOutputStream(mstream);
             }
 
             CCITTG4Encoder g4 = null;
             if (bitsPerSample == 1 && samplePerPixel == 1 && photometric != TIFFConstants.PHOTOMETRIC_PALETTE) {
-                g4 = new CCITTG4Encoder(w);
+                g4 = new CCITTG4Encoder(w, tiff.image.getImageMemoryQuota());
             } else {
-                stream = new ByteArrayOutputStream();
+                stream = new MemoryLimitOutputStream(tiff.image.getImageMemoryQuota());
                 if (compression != TIFFConstants.COMPRESSION_OJPEG && compression != TIFFConstants.COMPRESSION_JPEG)
                     zip = new DeflaterOutputStream(stream);
             }
@@ -412,7 +417,9 @@ class TiffImageHelper {
                             (int) size[0];
                 }
 
-                byte[] jpeg = new byte[Math.min(jpegLength, (int) s.length() - jpegOffset)];
+                int jpegDataSize = Math.min(jpegLength, (int) (s.length() - jpegOffset));
+                tiff.image.getImageMemoryQuota().acquireMemory(jpegDataSize);
+                byte[] jpeg = new byte[jpegDataSize];
 
                 int posFilePointer = (int) s.getPosition();
                 posFilePointer += jpegOffset;
@@ -425,7 +432,9 @@ class TiffImageHelper {
             } else if (compression == TIFFConstants.COMPRESSION_JPEG) {
                 if (size.length > 1)
                     throw new IOException(IoExceptionMessageConstant.COMPRESSION_JPEG_IS_ONLY_SUPPORTED_WITH_A_SINGLE_STRIP_THIS_IMAGE_HAS_STRIPS).setMessageParams(size.length);
-                byte[] jpeg = new byte[(int) size[0]];
+                int jpegDataSize = (int) size[0];
+                tiff.image.getImageMemoryQuota().acquireMemory(jpegDataSize);
+                byte[] jpeg = new byte[jpegDataSize];
                 s.seek(offset[0]);
                 s.readFully(jpeg);
                 // if quantization and/or Huffman tables are stored separately in the tiff,
@@ -443,9 +452,11 @@ class TiffImageHelper {
                     // remove FFD9 from end
                     if (temp[temp.length - 2] == (byte) 0xFF && temp[temp.length - 1] == (byte) 0xD9)
                         tablelength -= 2;
+                    tiff.image.getImageMemoryQuota().acquireMemory(tablelength);
                     byte[] tables = new byte[tablelength];
                     System.arraycopy(temp, tableoffset, tables, 0, tablelength);
-                    byte[] jpegwithtables = new byte[jpeg.length + tables.length];
+                    int jpegWithTablesSize = tiff.image.getImageMemoryQuota().acquireMemory((long) jpeg.length + tables.length);
+                    byte[] jpegwithtables = new byte[jpegWithTablesSize];
                     System.arraycopy(jpeg, 0, jpegwithtables, 0, 2);
                     System.arraycopy(tables, 0, jpegwithtables, 2, tables.length);
                     System.arraycopy(jpeg, 2, jpegwithtables, tables.length + 2, jpeg.length - 2);
@@ -460,13 +471,17 @@ class TiffImageHelper {
                 }
             } else {
                 for (int k = 0; k < offset.length; ++k) {
-                    byte[] im = new byte[(int) size[k]];
+                    int imageSize = tiff.image.getImageMemoryQuota().acquireMemory(size[k]);
+                    byte[] im = new byte[imageSize];
                     s.seek(offset[k]);
                     s.readFully(im);
                     int height = Math.min(rowsStrip, rowsLeft);
                     byte[] outBuf = null;
-                    if (compression != TIFFConstants.COMPRESSION_NONE)
-                        outBuf = new byte[(w * bitsPerSample * samplePerPixel + 7) / 8 * height];
+                    if (compression != TIFFConstants.COMPRESSION_NONE) {
+                        int outputSize = tiff.image.getImageMemoryQuota().acquireMemory(
+                                (long) (w * bitsPerSample * samplePerPixel + 7) / 8 * height);
+                        outBuf = new byte[outputSize];
+                    }
                     if (reverse)
                         TIFFFaxDecoder.reverseBits(im);
                     switch (compression) {
@@ -489,7 +504,8 @@ class TiffImageHelper {
                         g4.fax4Encode(outBuf, height);
                     } else {
                         if (extraSamples > 0)
-                            processExtraSamples(zip, mzip, outBuf, samplePerPixel, bitsPerSample, w, height);
+                            processExtraSamples(zip, mzip, outBuf, samplePerPixel, bitsPerSample, w, height,
+                                    tiff.image.getImageMemoryQuota());
                         else
                             zip.write(outBuf);
                     }
@@ -499,7 +515,7 @@ class TiffImageHelper {
                     RawImageHelper.updateRawImageParameters(tiff.image, w, h, false, RawImageData.CCITTG4,
                             photometric == TIFFConstants.PHOTOMETRIC_MINISBLACK ? RawImageData.CCITT_BLACKIS1 : 0, g4.close(), null);
                 } else {
-                    zip.close();
+                    zip.finish();
                     RawImageHelper.updateRawImageParameters(tiff.image, w, h, samplePerPixel - extraSamples, bitsPerSample, stream.toByteArray());
                     tiff.image.setDeflated(true);
                 }
@@ -520,7 +536,8 @@ class TiffImageHelper {
                 if (dir.isTagPresent(TIFFConstants.TIFFTAG_COLORMAP)) {
                     TIFFField fd = dir.getField(TIFFConstants.TIFFTAG_COLORMAP);
                     char[] rgb = fd.getAsChars();
-                    byte[] palette = new byte[rgb.length];
+                    int paletteSize = tiff.image.getImageMemoryQuota().acquireMemory(rgb.length);
+                    byte[] palette = new byte[paletteSize];
                     int gColor = rgb.length / 3;
                     int bColor = gColor * 2;
                     for (int k = 0; k < gColor; ++k) {
@@ -560,8 +577,8 @@ class TiffImageHelper {
             if (rotation != 0)
                 tiff.image.setRotation(rotation);
             if (extraSamples > 0) {
-                mzip.close();
-                RawImageData mimg = (RawImageData) ImageDataFactory.createRawImage(null);
+                mzip.finish();
+                RawImageData mimg = (RawImageData) ImageDataFactory.createRawImage(null, tiff.image.getImageMemoryQuota());
                 RawImageHelper.updateRawImageParameters(mimg, w, h, 1, bitsPerSample, mstream.toByteArray());
                 mimg.makeMask();
                 mimg.setDeflated(true);
@@ -591,9 +608,11 @@ class TiffImageHelper {
     }
 
     private static void processExtraSamples(DeflaterOutputStream zip, DeflaterOutputStream mzip,
-                              byte[] outBuf, int samplePerPixel, int bitsPerSample, int width, int height) throws java.io.IOException {
+                              byte[] outBuf, int samplePerPixel, int bitsPerSample, int width, int height,
+                              ImageMemoryQuota limits) throws java.io.IOException {
         if (bitsPerSample == 8) {
-            byte[] mask = new byte[width * height];
+            int maskSize = limits.acquireMemory((long) width * height);
+            byte[] mask = new byte[maskSize];
             int mptr = 0;
             int optr = 0;
             int total = width * height * samplePerPixel;
@@ -609,7 +628,7 @@ class TiffImageHelper {
             throw new IOException(IoExceptionMessageConstant.EXTRA_SAMPLES_ARE_NOT_SUPPORTED);
     }
 
-    private static long[] getArrayLongShort(TIFFDirectory dir, int tag) {
+    private static long[] getArrayLongShort(TIFFDirectory dir, int tag, ImageMemoryQuota quota) {
         TIFFField field = dir.getField(tag);
         if (field == null)
             return null;
@@ -620,6 +639,7 @@ class TiffImageHelper {
             // must be short
 
             char[] temp = field.getAsChars();
+            quota.acquireMemory(temp.length, 8);
             offset = new long[temp.length];
             for (int k = 0; k < temp.length; ++k)
                 offset[k] = temp[k];

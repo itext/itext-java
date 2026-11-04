@@ -208,7 +208,8 @@ public final class GifImageHelper {
         int ncolors = 1 << bpc;
         int nbytes = 3*ncolors;
         bpc = newBpc(bpc);
-        byte[] table = new byte[(1 << bpc) * 3];
+        int tableSize = gif.image.getImageMemoryQuota().acquireMemory(((long) 1 << bpc) * 3);
+        byte[] table = new byte[tableSize];
         StreamUtil.readFully(gif.input, table, 0, nbytes);
         return table;
     }
@@ -301,7 +302,9 @@ public final class GifImageHelper {
             gif.transparency = false;
         // Acrobat 5.05 doesn't like this combination
         if (gif.transparency && gif.m_bpc == 1) {
-            byte[] tp = new byte[12];
+            int transparencyTableSize = 12;
+            gif.image.getImageMemoryQuota().acquireMemory(transparencyTableSize);
+            byte[] tp = new byte[transparencyTableSize];
             System.arraycopy(gif.m_curr_table, 0, tp, 0, 6);
             gif.m_curr_table = tp;
             gif.m_bpc = 2;
@@ -320,7 +323,8 @@ public final class GifImageHelper {
             colorspace[3] = PdfEncodings.convertToString(gif.m_curr_table, null);
             Map<String, Object> ad = new HashMap<>();
             ad.put("ColorSpace", colorspace);
-            RawImageData img = new RawImageData(gif.m_out, ImageType.GIF);
+            RawImageData img = new RawImageData(gif.m_out, ImageType.GIF,
+                    gif.image.getImageMemoryQuota());
             RawImageHelper.updateRawImageParameters(img, gif.iw, gif.ih, 1, gif.m_bpc, gif.m_out);
             RawImageHelper.updateImageAttributes(img, ad);
             gif.image.addFrame(img);
@@ -336,18 +340,25 @@ public final class GifImageHelper {
         int NullCode = -1;
         int npix = gif.iw * gif.ih;
         int available, clear, code_mask, code_size, end_of_information, in_code, old_code,
-                bits, code, count, i, datum, data_size, first, top, bi;
+                bits, code, count, datum, data_size, first, top, bi;
         boolean skipZero = false;
 
-        if (gif.prefix == null)
+        if (gif.prefix == null) {
+            gif.image.getImageMemoryQuota().acquireMemory(MAX_STACK_SIZE, 2);
             gif.prefix = new short[MAX_STACK_SIZE];
-        if (gif.suffix == null)
+        }
+        if (gif.suffix == null) {
+            gif.image.getImageMemoryQuota().acquireMemory(MAX_STACK_SIZE);
             gif.suffix = new byte[MAX_STACK_SIZE];
-        if (gif.pixelStack == null)
-            gif.pixelStack = new byte[MAX_STACK_SIZE +1];
+        }
+        if (gif.pixelStack == null) {
+            gif.image.getImageMemoryQuota().acquireMemory(MAX_STACK_SIZE + 1);
+            gif.pixelStack = new byte[MAX_STACK_SIZE + 1];
+        }
 
         gif.m_line_stride = (gif.iw * gif.m_bpc + 7) / 8;
-        gif.m_out = new byte[gif.m_line_stride * gif.ih];
+        int outputSize = gif.image.getImageMemoryQuota().acquireMemory((long) gif.m_line_stride * gif.ih);
+        gif.m_out = new byte[outputSize];
         int pass = 1;
         int inc = gif.interlace ? 8 : 1;
         int line = 0;
@@ -356,6 +367,9 @@ public final class GifImageHelper {
         //  Initialize GIF data stream decoder.
 
         data_size = gif.input.read();
+        if (data_size < 2 || data_size > 8) {
+            throw new IOException(IoExceptionMessageConstant.INVALID_IMAGE_HEADER);
+        }
         clear = 1 << data_size;
         end_of_information = clear + 1;
         available = clear + 2;
@@ -371,7 +385,7 @@ public final class GifImageHelper {
 
         datum = bits = count = first = top = bi = 0;
 
-        for (i = 0; i < npix; ) {
+        for (int i = 0; i < npix; ) {
             if (top == 0) {
                 if (bits < code_size) {
                     //  Load bytes until there are enough bits for a code.

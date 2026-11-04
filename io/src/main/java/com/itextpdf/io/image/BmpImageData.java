@@ -32,22 +32,50 @@ public class BmpImageData extends RawImageData {
     private final boolean noHeader;
 
     /**
-     * Creates instance of {@link BmpImageData}
+     * Creates instance of {@link BmpImageData}.
+     *
      * @param url url of the image
      * @param noHeader indicates that the source image does not have a header
+     * @deprecated use {@link #BmpImageData(URL, boolean, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected BmpImageData(URL url, boolean noHeader) {
-        super(url, ImageType.BMP);
+        this(url, noHeader, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates instance of {@link BmpImageData}.
+     *
+     * @param url url of the image
+     * @param noHeader indicates that the source image does not have a header
+     * @param limits memory limits for the image
+     */
+    protected BmpImageData(URL url, boolean noHeader, ImageMemoryLimit limits) {
+        super(url, ImageType.BMP, limits);
         this.noHeader = noHeader;
     }
 
     /**
-     * Creates instance of {@link BmpImageData}
+     * Creates instance of {@link BmpImageData}.
+     *
      * @param bytes contents of the image
      * @param noHeader indicates that the source image does not have a header
+     * @deprecated use {@link #BmpImageData(byte[], boolean, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected BmpImageData(byte[] bytes, boolean noHeader) {
-        super(bytes, ImageType.BMP);
+        this(bytes, noHeader, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates instance of {@link BmpImageData}.
+     *
+     * @param bytes contents of the image
+     * @param noHeader indicates that the source image does not have a header
+     * @param limits memory limits for the image
+     */
+    protected BmpImageData(byte[] bytes, boolean noHeader, ImageMemoryLimit limits) {
+        super(bytes, ImageType.BMP, limits);
         this.noHeader = noHeader;
     }
 

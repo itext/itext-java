@@ -34,24 +34,6 @@ import java.util.Map;
 
 class Jbig2ImageHelper {
 
-    private byte[] globals;
-
-    /**
-     * Gets a byte array that can be used as a /JBIG2Globals,
-     * or null if not applicable to the given jbig2.
-     * @param	ra	an random access file or array
-     * @return	a byte array
-     */
-    static byte[] getGlobalSegment(RandomAccessFileOrArray ra ) {
-        try {
-            Jbig2SegmentReader sr = new Jbig2SegmentReader(ra);
-            sr.read();
-            return sr.getGlobal(true);
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
     /**
      * Parses the selected page of a JBIG2 image and populates its image attributes.
      *
@@ -68,7 +50,7 @@ class Jbig2ImageHelper {
             }
             ras = new RandomAccessSourceFactory().createSource(image.getData());
             RandomAccessFileOrArray raf = new RandomAccessFileOrArray(ras);
-            Jbig2SegmentReader sr = new Jbig2SegmentReader(raf);
+            Jbig2SegmentReader sr = new Jbig2SegmentReader(raf, image.getImageMemoryQuota());
             sr.read();
             Jbig2SegmentReader.Jbig2Page p = sr.getPage(image.getPage());
             raf.close();

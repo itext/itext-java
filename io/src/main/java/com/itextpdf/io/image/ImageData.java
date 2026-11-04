@@ -27,10 +27,9 @@ import com.itextpdf.io.colors.IccProfile;
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.logs.IoLogMessageConstant;
-import com.itextpdf.io.source.ByteArrayOutputStream;
-import com.itextpdf.io.source.RandomAccessFileOrArray;
-import com.itextpdf.io.source.RandomAccessSourceFactory;
+import com.itextpdf.io.source.MemoryLimitOutputStream;
 import com.itextpdf.io.util.StreamUtil;
+import com.itextpdf.io.util.UrlUtil;
 
 import java.net.URL;
 import java.util.Map;
@@ -39,6 +38,8 @@ import java.util.Map;
  * Describes encoded image data and the attributes needed to embed it in a document.
  */
 public abstract class ImageData {
+    private ImageMemoryQuota imageMemoryQuota;
+    private ImageMemoryLimit limits = ImageMemoryLimit.DEFAULT;
 
     private static final LazyLogger LOGGER = new LazyLogger(ImageData.class);
 
@@ -125,23 +126,68 @@ public abstract class ImageData {
     /**
      * Creates image data whose bytes are available from a URL.
      *
-     * @param url  source URL, not {@code null}
+     * @param url source URL, not {@code null}
      * @param type source image format
+     *
+     * @deprecated use {@link #ImageData(URL, ImageType, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected ImageData(URL url, ImageType type) {
+        this(url, type, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates image data whose bytes are available from a URL.
+     *
+     * @param url source URL, not {@code null}
+     * @param type source image format
+     * @param limits memory limits for the image
+     */
+    protected ImageData(URL url, ImageType type, ImageMemoryLimit limits) {
         this.url = url;
         this.originalType = type;
+        this.limits = limits;
+        imageMemoryQuota = ImageMemoryQuota.forSourceRead(limits);
     }
 
     /**
      * Creates image data from encoded bytes.
      *
      * @param bytes encoded image bytes; the array is retained
-     * @param type  source image format
+     * @param type source image format
+     *
+     * @deprecated use {@link #ImageData(byte[], ImageType, ImageMemoryLimit)} instead
      */
+    @Deprecated
     protected ImageData(byte[] bytes, ImageType type) {
+        this(bytes, type, ImageMemoryLimit.DEFAULT);
+    }
+
+    /**
+     * Creates image data from encoded bytes.
+     *
+     * @param bytes encoded image bytes; the array is retained
+     * @param type source image format
+     * @param limits memory limits for the image
+     */
+    protected ImageData(byte[] bytes, ImageType type, ImageMemoryLimit limits) {
         this.data = bytes;
         this.originalType = type;
+        this.limits = limits;
+        this.imageMemoryQuota = bytes == null ? null : new ImageMemoryQuota(bytes.length, limits, originalType);
+    }
+
+    /**
+     * Creates image data from encoded bytes using an existing memory quota.
+     *
+     * @param bytes encoded image bytes; the array is retained
+     * @param type source image format
+     * @param quota memory quota shared with another image
+     */
+    protected ImageData(byte[] bytes, ImageType type, ImageMemoryQuota quota) {
+        this.data = bytes;
+        this.originalType = type;
+        this.imageMemoryQuota = quota;
     }
 
     /**
@@ -580,17 +626,35 @@ public abstract class ImageData {
     }
 
     /**
+     * Gets this image cumulative quota.
+     *
+     * @return memory accounting for specific image type
+     */
+    public ImageMemoryQuota getImageMemoryQuota() {
+        if (imageMemoryQuota == null) {
+            imageMemoryQuota = data == null
+                    ? ImageMemoryQuota.forSourceRead(limits)
+                    : new ImageMemoryQuota(data.length, limits, originalType);
+        }
+
+        return imageMemoryQuota;
+    }
+
+    /**
      * Load data from URL. url must be not null.
      * Note, this method doesn't check if data or url is null.
      *
      * @throws java.io.IOException if an I/O error occurs.
      */
     protected void loadData() throws java.io.IOException {
-        RandomAccessFileOrArray raf = new RandomAccessFileOrArray(new RandomAccessSourceFactory().createSource(url));
-        ByteArrayOutputStream stream = new ByteArrayOutputStream();
-        StreamUtil.transferBytes(raf, stream);
-        raf.close();
-        data = stream.toByteArray();
+        ImageMemoryQuota sourceQuota = getImageMemoryQuota();
+        try (java.io.InputStream input = UrlUtil.get(url);
+                MemoryLimitOutputStream stream = new MemoryLimitOutputStream(sourceQuota)) {
+            StreamUtil.transferBytes(input, stream);
+            data = stream.toByteArray();
+        }
+
+        imageMemoryQuota = sourceQuota.finishSourceRead(data.length, limits, originalType);
     }
 
     /** Creates a new serial id.
