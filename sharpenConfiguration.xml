@@ -199,7 +199,15 @@
                 <file path="com/itextpdf/bouncycastle/asn1/x500/X500NameBC.java"/>
                 <file path="com/itextpdf/bouncycastle/asn1/x509/ExtensionBC.java"/>
                 <file path="com/itextpdf/bouncycastle/asn1/x509/ExtensionsBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/CertPathBuilderBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/CertStoreBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/CollectionCertStoreParametersBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/PKIXBuilderParametersBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/PKIXCertPathBuilderResultBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/TrustAnchorBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cert/X509CertificateHolderBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/X509CertificateHolderStoreBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cert/X509CertSelectorBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cert/X509ExtensionUtilsBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cert/X509CRLHolderBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cert/X509v2CRLBuilderBC.java"/>
@@ -227,6 +235,7 @@
                 <file path="com/itextpdf/bouncycastle/cms/RecipientIdBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cms/RecipientInformationBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cms/RecipientInformationStoreBC.java"/>
+                <file path="com/itextpdf/bouncycastle/cms/SignerInformationBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cms/SignerInformationVerifierBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cms/jcajce/JceKeyTransEnvelopedRecipientBC.java"/>
                 <file path="com/itextpdf/bouncycastle/cms/jcajce/JceKeyAgreeEnvelopedRecipientBC.java"/>
@@ -268,7 +277,15 @@
                 <file path="com/itextpdf/bouncycastlefips/asn1/x509/ExtensionBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/asn1/x509/ExtensionsBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/asn1/x509/AlgorithmIdentifierBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/CertPathBuilderBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/CertStoreBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/CollectionCertStoreParametersBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/PKIXBuilderParametersBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/PKIXCertPathBuilderResultBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/TrustAnchorBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cert/X509CertificateHolderBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/X509CertificateHolderStoreBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cert/X509CertSelectorBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cert/X509ExtensionUtilsBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cert/X509CRLHolderBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cert/X509v2CRLBuilderBCFips.java"/>
@@ -297,6 +314,7 @@
                 <file path="com/itextpdf/bouncycastlefips/cms/RecipientBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cms/RecipientInformationBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cms/RecipientInformationStoreBCFips.java"/>
+                <file path="com/itextpdf/bouncycastlefips/cms/SignerInformationBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cms/SignerInformationVerifierBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cms/jcajce/JceKeyTransEnvelopedRecipientBCFips.java"/>
                 <file path="com/itextpdf/bouncycastlefips/cms/jcajce/JceKeyAgreeEnvelopedRecipientBCFips.java"/>
@@ -341,6 +359,7 @@
                 <file path="com/itextpdf/commons/bouncycastle/asn1/pkcs/IPrivateKeyInfo.java"/>
                 <file path="com/itextpdf/commons/bouncycastle/asn1/x509/IExtension.java"/>
                 <file path="com/itextpdf/commons/bouncycastle/asn1/x509/IExtensions.java"/>
+                <file path="com/itextpdf/commons/bouncycastle/cert/IPKIXCertPathBuilderResult.java"/>
                 <file path="com/itextpdf/commons/bouncycastle/cert/IX509CertificateHolder.java"/>
                 <file path="com/itextpdf/commons/bouncycastle/cert/IX509ExtensionUtils.java"/>
                 <file path="com/itextpdf/commons/bouncycastle/cert/IX509CRLHolder.java"/>

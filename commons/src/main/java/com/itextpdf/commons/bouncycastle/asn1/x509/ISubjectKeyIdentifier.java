@@ -29,4 +29,11 @@ import com.itextpdf.commons.bouncycastle.asn1.IASN1Encodable;
  * to switch between bouncy-castle and bouncy-castle FIPS implementations.
  */
 public interface ISubjectKeyIdentifier extends IASN1Encodable {
+
+    /**
+     * Get key identifier bytes.
+     *
+     * @return key identifier bytes.
+     */
+    byte[] getKeyIdentifier();
 }

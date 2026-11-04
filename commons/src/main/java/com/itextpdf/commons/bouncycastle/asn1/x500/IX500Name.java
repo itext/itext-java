@@ -45,4 +45,13 @@ public interface IX500Name extends IASN1Encodable {
      * @throws IOException in case of I/O Exceptions
      */
     byte[] getEncoded() throws IOException;
+
+    /**
+     * Calls equals method for wrapped X500Name objects.
+     *
+     * @param compareTo to compare
+     *
+     * @return the result of comparison
+     */
+    boolean isEqualTo(IX500Name compareTo);
 }

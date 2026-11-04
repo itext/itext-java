@@ -1,0 +1,84 @@
+/*
+    This file is part of the iText (R) project.
+    Copyright (c) 1998-2026 Apryse Group NV
+    Authors: Apryse Software.
+
+    This program is offered under a commercial and under the AGPL license.
+    For commercial licensing, contact us at https://itextpdf.com/sales.  For AGPL licensing, see below.
+
+    AGPL licensing:
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.itextpdf.bouncycastle.cms;
+
+import com.itextpdf.bouncycastle.operator.OperatorCreationExceptionBC;
+import com.itextpdf.commons.bouncycastle.cms.AbstractCMSException;
+import com.itextpdf.commons.bouncycastle.cms.ISignerId;
+import com.itextpdf.commons.bouncycastle.cms.ISignerInformation;
+
+import java.security.cert.X509Certificate;
+import org.bouncycastle.cms.CMSException;
+import org.bouncycastle.cms.SignerInformation;
+import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
+import org.bouncycastle.jce.provider.BouncyCastleProvider;
+import org.bouncycastle.operator.OperatorCreationException;
+
+/**
+ * Wrapper class for {@link SignerInformation}.
+ */
+public class SignerInformationBC implements ISignerInformation {
+    private final SignerInformation signerInformation;
+
+    /**
+     * Creates new wrapper instance for {@link SignerInformation}.
+     *
+     * @param signerInformation {@link SignerInformation} to be wrapped
+     */
+    public SignerInformationBC(SignerInformation signerInformation) {
+        this.signerInformation = signerInformation;
+    }
+
+    /**
+     * Gets actual org.bouncycastle object being wrapped.
+     *
+     * @return wrapped {@link SignerInformation}.
+     */
+    public SignerInformation getSignerInformation() {
+        return signerInformation;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ISignerId getSID() {
+        return new SignerIdBC(signerInformation.getSID());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean verify(X509Certificate certificate) throws AbstractCMSException, OperatorCreationExceptionBC {
+        try {
+            return signerInformation.verify(new JcaSimpleSignerInfoVerifierBuilder()
+                    .setProvider(new BouncyCastleProvider())
+                    .build(certificate));
+        } catch (CMSException e) {
+            throw new CMSExceptionBC(e);
+        } catch (OperatorCreationException e) {
+            throw new OperatorCreationExceptionBC(e);
+        }
+    }
+}

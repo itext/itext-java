@@ -73,4 +73,14 @@ public class X500NameBC extends ASN1EncodableBC implements IX500Name {
     public byte[] getEncoded() throws IOException {
         return getX500Name().getEncoded();
     }
+
+    /**
+     * {@inheritDoc}.
+     */
+    @Override
+    public boolean isEqualTo(IX500Name compareTo) {
+        X500Name currentObject = getX500Name();
+        X500Name compareToObject = ((X500NameBC) compareTo).getX500Name();
+        return currentObject.equals(compareToObject);
+    }
 }

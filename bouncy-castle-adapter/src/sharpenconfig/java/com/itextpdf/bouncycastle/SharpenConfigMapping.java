@@ -122,6 +122,15 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.mapType("com.itextpdf.bouncycastle.asn1.x509.KeyPurposeIdBC", "iText.Bouncycastle.Asn1.X509.KeyPurposeIDBC");
         configurator.mapProperty("org.bouncycastle.asn1.x509.qualified.QCStatement.getStatementId", "StatementId");
         configurator.mapProperty("org.bouncycastle.asn1.x509.qualified.QCStatement.getStatementInfo", "StatementInfo");
+
+        configurator.mapProperty("org.bouncycastle.asn1.x509.AuthorityKeyIdentifier.getKeyIdentifierObject", "KeyIdentifier");
+        configurator.mapProperty("org.bouncycastle.cms.SignerInformationStore.size", "Count");
+        configurator.mapProperty("org.bouncycastle.cms.SignerInformation.getSID", "SignerID");
+        configurator.mapType("org.bouncycastle.cms.SignerId", "Org.BouncyCastle.Cms.SignerID");
+        configurator.mapType("org.bouncycastle.cms.CMSSignedData", "Org.BouncyCastle.Cms.CmsSignedData");
+        configurator.mapType("com.itextpdf.bouncycastle.cms.SignerIdBC", "iText.Bouncycastle.Cms.SignerIDBC");
+        configurator.mapType("com.itextpdf.bouncycastle.cms.CMSSignedDataBC", "iText.Bouncycastle.Cms.CmsSignedDataBC");
+
         configurator.mapType("org.bouncycastle.pkix.PKIXNameConstraintValidatorException", "Org.BouncyCastle.Pkix.PkixNameConstraintValidatorException");
     }
 

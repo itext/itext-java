@@ -48,4 +48,14 @@ public class AuthorityKeyIdentifierBCFips extends ASN1EncodableBCFips implements
     public AuthorityKeyIdentifier getAuthorityKeyIdentifier() {
         return (AuthorityKeyIdentifier) getEncodable();
     }
+
+    /**
+     * Get key identifier bytes.
+     *
+     * @return key identifier bytes.
+     */
+    @Override
+    public byte[] getKeyIdentifier() {
+        return getAuthorityKeyIdentifier().getKeyIdentifier();
+    }
 }

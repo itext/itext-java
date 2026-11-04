@@ -25,6 +25,7 @@ package com.itextpdf.bouncycastle.asn1.x509;
 import com.itextpdf.bouncycastle.asn1.ASN1EncodableBC;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IAuthorityKeyIdentifier;
 
+import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.x509.AuthorityKeyIdentifier;
 
 /**
@@ -47,5 +48,16 @@ public class AuthorityKeyIdentifierBC extends ASN1EncodableBC implements IAuthor
      */
     public AuthorityKeyIdentifier getAuthorityKeyIdentifier() {
         return (AuthorityKeyIdentifier) getEncodable();
+    }
+
+    /**
+     * Get key identifier bytes.
+     *
+     * @return key identifier bytes.
+     */
+    @Override
+    public byte[] getKeyIdentifier() {
+        ASN1OctetString keyIdentifierObject = getAuthorityKeyIdentifier().getKeyIdentifierObject();
+        return keyIdentifierObject == null ? null : keyIdentifierObject.getOctets();
     }
 }

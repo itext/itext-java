@@ -195,6 +195,8 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.unwrapInvocation("com.itextpdf.commons.bouncycastle.IBouncyCastleFactory.createJcaX509CertificateHolder");
         configurator.mapType("com.itextpdf.commons.bouncycastle.asn1.IASN1InputStream", "iText.Commons.Bouncycastle.Asn1.IAsn1InputStream");
         configurator.mapType("com.itextpdf.commons.bouncycastle.cms.AbstractCMSException", "iText.Commons.Bouncycastle.Cms.AbstractCmsException");
+        configurator.mapType("com.itextpdf.commons.bouncycastle.cms.ICMSSignedData", "iText.Commons.Bouncycastle.Cms.ICmsSignedData");
+        configurator.mapType("com.itextpdf.commons.bouncycastle.cms.ISignerId", "iText.Commons.Bouncycastle.Cms.ISignerID");
         configurator.mapType("com.itextpdf.commons.bouncycastle.cert.ocsp.AbstractOCSPException", "iText.Commons.Bouncycastle.Cert.Ocsp.AbstractOcspException");
         configurator.mapType("com.itextpdf.commons.bouncycastle.cert.jcajce.IJcaX509v3CertificateBuilder", "iText.Commons.Bouncycastle.Cert.IX509V3CertificateGenerator");
         configurator.mapType("com.itextpdf.commons.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilderBC", "iText.Commons.Bouncycastle.Cert.X509V3CertificateGeneratorBC");

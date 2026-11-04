@@ -73,6 +73,7 @@ import com.itextpdf.commons.bouncycastle.asn1.tsp.ITSTInfo;
 import com.itextpdf.commons.bouncycastle.asn1.util.IASN1Dump;
 import com.itextpdf.commons.bouncycastle.asn1.x500.IX500Name;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IAlgorithmIdentifier;
+import com.itextpdf.commons.bouncycastle.asn1.x509.IAuthorityKeyIdentifier;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IBasicConstraints;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ICRLDistPoint;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ICRLReason;
@@ -87,11 +88,18 @@ import com.itextpdf.commons.bouncycastle.asn1.x509.IKeyPurposeId;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IKeyUsage;
 import com.itextpdf.commons.bouncycastle.asn1.x509.INameConstraints;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IReasonFlags;
+import com.itextpdf.commons.bouncycastle.asn1.x509.ISubjectKeyIdentifier;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ISubjectPublicKeyInfo;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ITBSCertificate;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ITime;
 import com.itextpdf.commons.bouncycastle.asn1.x509.qualified.IQCStatement;
+import com.itextpdf.commons.bouncycastle.cert.ICertPathBuilder;
+import com.itextpdf.commons.bouncycastle.cert.ICertStore;
 import com.itextpdf.commons.bouncycastle.cert.ICipherParams;
+import com.itextpdf.commons.bouncycastle.cert.ICollectionCertStoreParameters;
+import com.itextpdf.commons.bouncycastle.cert.IPKIXBuilderParameters;
+import com.itextpdf.commons.bouncycastle.cert.ITrustAnchor;
+import com.itextpdf.commons.bouncycastle.cert.IX509CertSelector;
 import com.itextpdf.commons.bouncycastle.cert.IX509CertificateHolder;
 import com.itextpdf.commons.bouncycastle.cert.IX509ExtensionUtils;
 import com.itextpdf.commons.bouncycastle.cert.IX509v2CRLBuilder;
@@ -114,6 +122,7 @@ import com.itextpdf.commons.bouncycastle.cert.ocsp.ISingleResp;
 import com.itextpdf.commons.bouncycastle.cert.ocsp.IUnknownStatus;
 import com.itextpdf.commons.bouncycastle.cms.AbstractCMSException;
 import com.itextpdf.commons.bouncycastle.cms.ICMSEnvelopedData;
+import com.itextpdf.commons.bouncycastle.cms.ICMSSignedData;
 import com.itextpdf.commons.bouncycastle.cms.ISignerInfoGenerator;
 import com.itextpdf.commons.bouncycastle.cms.jcajce.IJcaSignerInfoGeneratorBuilder;
 import com.itextpdf.commons.bouncycastle.cms.jcajce.IJcaSimpleSignerInfoVerifierBuilder;
@@ -154,6 +163,7 @@ import java.security.cert.CRL;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
@@ -832,6 +842,24 @@ public interface IBouncyCastleFactory {
     IExtensions createExtensions(IExtension[] extensions);
 
     /**
+     * Create authority key identifier wrapper from extensions wrapper.
+     *
+     * @param extensions extensions wrapper to create authority key identifier wrapper from
+     *
+     * @return created authority key identifier wrapper
+     */
+    IAuthorityKeyIdentifier createAuthorityKeyIdentifier(IExtensions extensions);
+
+    /**
+     * Create subject key identifier wrapper from extensions wrapper.
+     *
+     * @param extensions extensions wrapper to create subject key identifier wrapper from
+     *
+     * @return created subject key identifier wrapper
+     */
+    ISubjectKeyIdentifier createSubjectKeyIdentifier(IExtensions extensions);
+
+    /**
      * Create extensions wrapper for {@code null} value.
      *
      * @return created extensions wrapper
@@ -1241,6 +1269,21 @@ public interface IBouncyCastleFactory {
      * @throws AbstractCMSException if actual CMS Exception occurs during creation.
      */
     ICMSEnvelopedData createCMSEnvelopedData(byte[] valueBytes) throws AbstractCMSException;
+
+    /**
+     * Create a CMSSignedData object for a detached signature, supplying the previously detached
+     * content separately.
+     *
+     * @param signedContent the content that was detached from the signature.
+     * @param sigBlock      the complete encoding of the SignedData structure (a CMS ContentInfo). The
+     *                      array must hold the entire encoding and nothing extra - trailing bytes
+     *                      beyond the SignedData are not permitted.
+     *
+     * @return created CMSSignedData object
+     *
+     * @throws AbstractCMSException if the encoding cannot be parsed as a SignedData.
+     */
+    ICMSSignedData createCMSSignedData(byte[] signedContent, byte[] sigBlock) throws AbstractCMSException;
 
     /**
      * Create timestamp request generator wrapper without parameters.
@@ -1854,4 +1897,67 @@ public interface IBouncyCastleFactory {
      * @return {@link IRSADigestSigner} instance
      */
     IRSADigestSigner createRSADigestSignerWithSha1Digest();
+
+    /**
+     * Create X509 Cert selector wrapper without parameters.
+     *
+     * @return created X509 Cert selector wrapper
+     */
+    IX509CertSelector createX509CertSelector();
+
+    /**
+     * Create trust anchor wrapper from a trusted root certificate and optional name constraints.
+     *
+     * @param trustedCert     the {@link X509Certificate} to trust as a root
+     * @param nameConstraints encoded {@code NameConstraints} extension value, or {@code null}
+     *
+     * @return created trust anchor wrapper
+     */
+    ITrustAnchor createTrustAnchor(X509Certificate trustedCert, byte[] nameConstraints);
+
+    /**
+     * Create collection cert store parameters wrapper from the supplied certificates.
+     *
+     * @param certificates collection of {@link Certificate} objects for the parameters
+     *
+     * @return created collection cert store parameters wrapper
+     */
+    ICollectionCertStoreParameters createCollectionCertStoreParameters(
+            Collection<? extends Certificate> certificates);
+
+    /**
+     * Create cert store wrapper from the type and parameters, using the bouncy-castle provider.
+     *
+     * @param type   store type (for example, {@code "Collection"})
+     * @param params the {@link ICollectionCertStoreParameters} wrapper describing the store contents
+     *
+     * @return created cert store wrapper
+     *
+     * @throws GeneralSecurityException if the store cannot be created
+     */
+    ICertStore createCertStore(String type, ICollectionCertStoreParameters params) throws GeneralSecurityException;
+
+    /**
+     * Create PKIX builder parameters wrapper from trust anchors and a target cert selector.
+     *
+     * @param trustAnchors trust anchors to terminate paths at
+     * @param selector     selector pinning the leaf certificate
+     *
+     * @return created PKIX builder parameters wrapper
+     *
+     * @throws GeneralSecurityException if the parameters cannot be created
+     */
+    IPKIXBuilderParameters createPKIXBuilderParameters(Set<ITrustAnchor> trustAnchors, IX509CertSelector selector)
+            throws GeneralSecurityException;
+
+    /**
+     * Create cert path builder wrapper for the given algorithm, using the bouncy-castle provider.
+     *
+     * @param algorithm builder algorithm, for example {@code "PKIX"}
+     *
+     * @return created cert path builder wrapper
+     *
+     * @throws GeneralSecurityException if the builder cannot be created
+     */
+    ICertPathBuilder createCertPathBuilder(String algorithm) throws GeneralSecurityException;
 }

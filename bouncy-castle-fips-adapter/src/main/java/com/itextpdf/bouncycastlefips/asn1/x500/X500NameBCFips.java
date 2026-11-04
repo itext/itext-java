@@ -71,4 +71,14 @@ public class X500NameBCFips extends ASN1EncodableBCFips implements IX500Name {
     public byte[] getEncoded() throws IOException {
         return getX500Name().getEncoded();
     }
+
+    /**
+     * {@inheritDoc}.
+     */
+    @Override
+    public boolean isEqualTo(IX500Name compareTo) {
+        X500Name currentObject = getX500Name();
+        X500Name compareToObject = ((X500NameBCFips) compareTo).getX500Name();
+        return currentObject.equals(compareToObject);
+    }
 }

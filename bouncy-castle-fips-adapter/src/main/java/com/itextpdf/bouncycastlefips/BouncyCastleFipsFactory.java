@@ -72,6 +72,7 @@ import com.itextpdf.bouncycastlefips.asn1.tsp.TSTInfoBCFips;
 import com.itextpdf.bouncycastlefips.asn1.util.ASN1DumpBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x500.X500NameBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.AlgorithmIdentifierBCFips;
+import com.itextpdf.bouncycastlefips.asn1.x509.AuthorityKeyIdentifierBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.BasicConstraintsBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.CRLDistPointBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.CRLReasonBCFips;
@@ -86,10 +87,17 @@ import com.itextpdf.bouncycastlefips.asn1.x509.KeyPurposeIdBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.KeyUsageBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.NameConstraintsBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.ReasonFlagsBCFips;
+import com.itextpdf.bouncycastlefips.asn1.x509.SubjectKeyIdentifierBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.SubjectPublicKeyInfoBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.TBSCertificateBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.TimeBCFips;
 import com.itextpdf.bouncycastlefips.asn1.x509.qualified.QCStatementBCFips;
+import com.itextpdf.bouncycastlefips.cert.CertPathBuilderBCFips;
+import com.itextpdf.bouncycastlefips.cert.CertStoreBCFips;
+import com.itextpdf.bouncycastlefips.cert.CollectionCertStoreParametersBCFips;
+import com.itextpdf.bouncycastlefips.cert.PKIXBuilderParametersBCFips;
+import com.itextpdf.bouncycastlefips.cert.TrustAnchorBCFips;
+import com.itextpdf.bouncycastlefips.cert.X509CertSelectorBCFips;
 import com.itextpdf.bouncycastlefips.cert.X509CertificateHolderBCFips;
 import com.itextpdf.bouncycastlefips.cert.X509ExtensionUtilsBCFips;
 import com.itextpdf.bouncycastlefips.cert.X509v2CRLBuilderBCFips;
@@ -112,6 +120,7 @@ import com.itextpdf.bouncycastlefips.cert.ocsp.SingleRespBCFips;
 import com.itextpdf.bouncycastlefips.cert.ocsp.UnknownStatusBCFips;
 import com.itextpdf.bouncycastlefips.cms.CMSEnvelopedDataBCFips;
 import com.itextpdf.bouncycastlefips.cms.CMSExceptionBCFips;
+import com.itextpdf.bouncycastlefips.cms.CMSSignedDataBCFips;
 import com.itextpdf.bouncycastlefips.cms.jcajce.JcaSignerInfoGeneratorBuilderBCFips;
 import com.itextpdf.bouncycastlefips.cms.jcajce.JcaSimpleSignerInfoVerifierBuilderBCFips;
 import com.itextpdf.bouncycastlefips.cms.jcajce.JceKeyAgreeEnvelopedRecipientBCFips;
@@ -186,6 +195,7 @@ import com.itextpdf.commons.bouncycastle.asn1.tsp.ITSTInfo;
 import com.itextpdf.commons.bouncycastle.asn1.util.IASN1Dump;
 import com.itextpdf.commons.bouncycastle.asn1.x500.IX500Name;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IAlgorithmIdentifier;
+import com.itextpdf.commons.bouncycastle.asn1.x509.IAuthorityKeyIdentifier;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IBasicConstraints;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ICRLDistPoint;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ICRLReason;
@@ -200,11 +210,18 @@ import com.itextpdf.commons.bouncycastle.asn1.x509.IKeyPurposeId;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IKeyUsage;
 import com.itextpdf.commons.bouncycastle.asn1.x509.INameConstraints;
 import com.itextpdf.commons.bouncycastle.asn1.x509.IReasonFlags;
+import com.itextpdf.commons.bouncycastle.asn1.x509.ISubjectKeyIdentifier;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ISubjectPublicKeyInfo;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ITBSCertificate;
 import com.itextpdf.commons.bouncycastle.asn1.x509.ITime;
 import com.itextpdf.commons.bouncycastle.asn1.x509.qualified.IQCStatement;
+import com.itextpdf.commons.bouncycastle.cert.ICertPathBuilder;
+import com.itextpdf.commons.bouncycastle.cert.ICertStore;
 import com.itextpdf.commons.bouncycastle.cert.ICipherParams;
+import com.itextpdf.commons.bouncycastle.cert.ICollectionCertStoreParameters;
+import com.itextpdf.commons.bouncycastle.cert.IPKIXBuilderParameters;
+import com.itextpdf.commons.bouncycastle.cert.ITrustAnchor;
+import com.itextpdf.commons.bouncycastle.cert.IX509CertSelector;
 import com.itextpdf.commons.bouncycastle.cert.IX509CertificateHolder;
 import com.itextpdf.commons.bouncycastle.cert.IX509ExtensionUtils;
 import com.itextpdf.commons.bouncycastle.cert.IX509v2CRLBuilder;
@@ -226,6 +243,7 @@ import com.itextpdf.commons.bouncycastle.cert.ocsp.IRevokedStatus;
 import com.itextpdf.commons.bouncycastle.cert.ocsp.ISingleResp;
 import com.itextpdf.commons.bouncycastle.cert.ocsp.IUnknownStatus;
 import com.itextpdf.commons.bouncycastle.cms.ICMSEnvelopedData;
+import com.itextpdf.commons.bouncycastle.cms.ICMSSignedData;
 import com.itextpdf.commons.bouncycastle.cms.ISignerInfoGenerator;
 import com.itextpdf.commons.bouncycastle.cms.jcajce.IJcaSignerInfoGeneratorBuilder;
 import com.itextpdf.commons.bouncycastle.cms.jcajce.IJcaSimpleSignerInfoVerifierBuilder;
@@ -265,13 +283,21 @@ import java.security.Provider;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.cert.CRL;
+import java.security.cert.CertPathBuilder;
+import java.security.cert.CertStore;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
+import java.security.cert.CollectionCertStoreParameters;
+import java.security.cert.PKIXBuilderParameters;
+import java.security.cert.TrustAnchor;
+import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.crypto.Cipher;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.Mac;
@@ -306,6 +332,7 @@ import org.bouncycastle.asn1.pkcs.RSASSAPSSparams;
 import org.bouncycastle.asn1.tsp.TSTInfo;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.AuthorityKeyIdentifier;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.CRLDistPoint;
 import org.bouncycastle.asn1.x509.CertificatePolicies;
@@ -320,6 +347,7 @@ import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.asn1.x509.NameConstraints;
 import org.bouncycastle.asn1.x509.PolicyInformation;
 import org.bouncycastle.asn1.x509.ReasonFlags;
+import org.bouncycastle.asn1.x509.SubjectKeyIdentifier;
 import org.bouncycastle.asn1.x509.TBSCertificate;
 import org.bouncycastle.asn1.x509.Time;
 import org.bouncycastle.asn1.x509.qualified.QCStatement;
@@ -336,6 +364,7 @@ import org.bouncycastle.cert.ocsp.RevokedStatus;
 import org.bouncycastle.cert.ocsp.UnknownStatus;
 import org.bouncycastle.cms.CMSEnvelopedData;
 import org.bouncycastle.cms.CMSException;
+import org.bouncycastle.cms.CMSProcessableByteArray;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.CMSTypedData;
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
@@ -1081,6 +1110,24 @@ public class BouncyCastleFipsFactory implements IBouncyCastleFactory {
      * {@inheritDoc}
      */
     @Override
+    public IAuthorityKeyIdentifier createAuthorityKeyIdentifier(IExtensions extensions) {
+        return new AuthorityKeyIdentifierBCFips(
+                AuthorityKeyIdentifier.fromExtensions(((ExtensionsBCFips) extensions).getExtensions()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ISubjectKeyIdentifier createSubjectKeyIdentifier(IExtensions extensions) {
+        return new SubjectKeyIdentifierBCFips(
+                SubjectKeyIdentifier.fromExtensions(((ExtensionsBCFips) extensions).getExtensions()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public IExtensions createNullExtensions() {
         return new ExtensionsBCFips((Extensions) null);
     }
@@ -1400,7 +1447,8 @@ public class BouncyCastleFipsFactory implements IBouncyCastleFactory {
      */
     @Override
     public IEncryptedContentInfo createEncryptedContentInfo(IASN1ObjectIdentifier data,
-                                                            IAlgorithmIdentifier algorithmIdentifier, IASN1OctetString octetString) {
+            IAlgorithmIdentifier algorithmIdentifier,
+            IASN1OctetString octetString) {
         return new EncryptedContentInfoBCFips(data, algorithmIdentifier, octetString);
     }
 
@@ -1441,7 +1489,8 @@ public class BouncyCastleFipsFactory implements IBouncyCastleFactory {
      */
     @Override
     public IKeyTransRecipientInfo createKeyTransRecipientInfo(IRecipientIdentifier recipientIdentifier,
-                                                              IAlgorithmIdentifier algorithmIdentifier, IASN1OctetString octetString) {
+            IAlgorithmIdentifier algorithmIdentifier,
+            IASN1OctetString octetString) {
         return new KeyTransRecipientInfoBCFips(recipientIdentifier, algorithmIdentifier, octetString);
     }
 
@@ -1460,6 +1509,19 @@ public class BouncyCastleFipsFactory implements IBouncyCastleFactory {
     public ICMSEnvelopedData createCMSEnvelopedData(byte[] bytes) throws CMSExceptionBCFips {
         try {
             return new CMSEnvelopedDataBCFips(new CMSEnvelopedData(bytes));
+        } catch (CMSException e) {
+            throw new CMSExceptionBCFips(e);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ICMSSignedData createCMSSignedData(byte[] signedContent, byte[] sigBlock)
+            throws CMSExceptionBCFips {
+        try {
+            return new CMSSignedDataBCFips(new CMSSignedData(new CMSProcessableByteArray(signedContent), sigBlock));
         } catch (CMSException e) {
             throw new CMSExceptionBCFips(e);
         }
@@ -2083,5 +2145,61 @@ public class BouncyCastleFipsFactory implements IBouncyCastleFactory {
     public IRSADigestSigner createRSADigestSignerWithSha1Digest() {
         throw new UnsupportedOperationException("Creation of RSA Digest Signer with SHA-1 "
                 + "is not supported by BouncyCastle-FIPS.");
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public IX509CertSelector createX509CertSelector() {
+        return new X509CertSelectorBCFips(new X509CertSelector());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ITrustAnchor createTrustAnchor(X509Certificate trustedCert, byte[] nameConstraints) {
+        return new TrustAnchorBCFips(new TrustAnchor(trustedCert, nameConstraints));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ICollectionCertStoreParameters createCollectionCertStoreParameters(
+            Collection<? extends Certificate> certificates) {
+        return new CollectionCertStoreParametersBCFips(new CollectionCertStoreParameters(certificates));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ICertStore createCertStore(String type, ICollectionCertStoreParameters params)
+            throws GeneralSecurityException {
+        return new CertStoreBCFips(CertStore.getInstance(type,
+                ((CollectionCertStoreParametersBCFips) params).getParameters(), getProviderName()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public IPKIXBuilderParameters createPKIXBuilderParameters(Set<ITrustAnchor> trustAnchors,
+            IX509CertSelector selector) throws GeneralSecurityException {
+        Set<TrustAnchor> unwrapped = trustAnchors.stream()
+                .map(anchor -> ((TrustAnchorBCFips) anchor).getTrustAnchor())
+                .collect(Collectors.toSet());
+        return new PKIXBuilderParametersBCFips(
+                new PKIXBuilderParameters(unwrapped, ((X509CertSelectorBCFips) selector).getSelector()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ICertPathBuilder createCertPathBuilder(String algorithm) throws GeneralSecurityException {
+        return new CertPathBuilderBCFips(CertPathBuilder.getInstance(algorithm, getProviderName()));
     }
 }

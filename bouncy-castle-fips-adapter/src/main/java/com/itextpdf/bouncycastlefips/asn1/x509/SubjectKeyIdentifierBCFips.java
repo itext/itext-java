@@ -48,4 +48,14 @@ public class SubjectKeyIdentifierBCFips extends ASN1EncodableBCFips implements I
     public SubjectKeyIdentifier getSubjectKeyIdentifier() {
         return (SubjectKeyIdentifier) getEncodable();
     }
+
+    /**
+     * Get key identifier bytes.
+     *
+     * @return key identifier bytes.
+     */
+    @Override
+    public byte[] getKeyIdentifier() {
+        return getSubjectKeyIdentifier().getKeyIdentifier();
+    }
 }
