@@ -103,6 +103,7 @@
     <jackson.core.version>2.23.0</jackson.core.version>
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>
+    <maven.compiler.plugin.version>3.8.0</maven.compiler.plugin.version>
     <maven.jar.version>3.1.0</maven.jar.version>
     <maven.source.version>3.0.1</maven.source.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -114,10 +115,14 @@
     <surefire.version>3.0.0-M3</surefire.version>
     <apache.santuario.version>3.0.6</apache.santuario.version>
 
-    <sharpen.version>1.1</sharpen.version>
+    <sharpen.version>1.5</sharpen.version>
     <sharpen.builddotnet>false</sharpen.builddotnet>
     <sharpen.showdiff>false</sharpen.showdiff>
     <sharpen.phase>none</sharpen.phase>
+    <sharpen.configOutputDirectory>${project.build.directory}/sharpenconfig-classes</sharpen.configOutputDirectory>
+    <!-- The sharpen configuration is only built when a sharpen profile binds these to a phase -->
+    <sharpen.configCompilePhase>none</sharpen.configCompilePhase>
+    <sharpen.configPackagePhase>none</sharpen.configPackagePhase>
     <sharpen.projectName>empty</sharpen.projectName>
     <sharpen.cSharpTargetFolder>empty</sharpen.cSharpTargetFolder>
     <sharpen.cSharpSourceCodeDestination />
@@ -127,6 +132,35 @@
 
     <native.maven.plugin.version>0.10.1</native.maven.plugin.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>sharpen</groupId>
+        <artifactId>sharpen-config</artifactId>
+        <version>${sharpen.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>sharpen</groupId>
+        <artifactId>sharpen-core</artifactId>
+        <version>${sharpen.version}</version>
+        <scope>provided</scope>
+      </dependency>
+      <dependency>
+        <groupId>sharpen</groupId>
+        <artifactId>standard-framework-mapping</artifactId>
+        <version>${sharpen.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.itextpdf</groupId>
+        <artifactId>commons</artifactId>
+        <version>${project.version}</version>
+        <classifier>sharpen-configuration</classifier>
+        <scope>provided</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -193,6 +227,68 @@
     <finalName>itext-${project.artifactId}-${project.version}</finalName>
     <pluginManagement>
       <plugins>
+        <!--
+          The sharpen configuration is compiled into its own output directory so that it never ends up in the main jar.
+          These executions only run when a sharpen profile binds them to a phase.
+        -->
+        <plugin>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <executions>
+            <execution>
+              <id>compile-sharpen-config</id>
+              <!-- Must run before default-compile, which then points the project artifact back to the main classes -->
+              <phase>${sharpen.configCompilePhase}</phase>
+              <goals>
+                <goal>compile</goal>
+              </goals>
+              <configuration>
+                <compileSourceRoots>
+                  <compileSourceRoot>${project.basedir}/src/sharpenconfig/java</compileSourceRoot>
+                </compileSourceRoots>
+                <outputDirectory>${sharpen.configOutputDirectory}</outputDirectory>
+              </configuration>
+            </execution>
+          </executions>
+        </plugin>
+        <plugin>
+          <artifactId>maven-resources-plugin</artifactId>
+          <version>3.3.1</version>
+          <executions>
+            <execution>
+              <id>copy-sharpen-config-resources</id>
+              <phase>${sharpen.configCompilePhase}</phase>
+              <goals>
+                <goal>copy-resources</goal>
+              </goals>
+              <configuration>
+                <outputDirectory>${sharpen.configOutputDirectory}</outputDirectory>
+                <resources>
+                  <resource>
+                    <directory>${project.basedir}/src/sharpenconfig/resources</directory>
+                  </resource>
+                </resources>
+              </configuration>
+            </execution>
+          </executions>
+        </plugin>
+        <plugin>
+          <artifactId>maven-jar-plugin</artifactId>
+          <executions>
+            <execution>
+              <id>sharpen-config-jar</id>
+              <phase>${sharpen.configPackagePhase}</phase>
+              <goals>
+                <goal>jar</goal>
+              </goals>
+              <configuration>
+                <classifier>sharpen-configuration</classifier>
+                <classesDirectory>${sharpen.configOutputDirectory}</classesDirectory>
+                <!-- Always create the jar so that there is something to install, also for modules without sharpen configuration -->
+                <skipIfEmpty>false</skipIfEmpty>
+              </configuration>
+            </execution>
+          </executions>
+        </plugin>
         <plugin>
           <groupId>org.pitest</groupId>
           <artifactId>pitest-maven</artifactId>
@@ -249,7 +345,7 @@
       </plugin>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.8.0</version>
+        <version>${maven.compiler.plugin.version}</version>
         <configuration>
           <source>${java.version}</source>
           <target>${java.version}</target>
@@ -339,8 +435,6 @@
 
             <!-- svg -->
             <sourceFileExclude>com/itextpdf/svg/utils/SvgCoordinateUtils.java</sourceFileExclude>
-            <!-- sharpen mapping -->
-            <sourceFileExclude>**/sharpenconfig/**</sourceFileExclude>
           </sourceFileExcludes>
           <groups>
             <group>
@@ -528,6 +622,10 @@
                   <exclude>com.itextpdf.io.codec.brotli.dec</exclude>
                   <!--Internal utility class-->
                   <exclude>com.itextpdf.io.util.UrlUtil</exclude>
+                  <!-- Sharpen configuration class that was shipped in the commons jar by mistake -->
+                  <exclude>com.itextpdf.commons.BCWrappersConfigurationUtils</exclude>
+                  <exclude>com.itextpdf.*.SharpenConfig*</exclude>
+                  <exclude>com.itextpdf.commons.UseBCWrappersModuleOption</exclude>
                 </excludes>
                 <excludeModules>
                   <excludeModule>bouncy-castle-adapter</excludeModule>
@@ -830,67 +928,65 @@
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>sharpen-config</artifactId>
-          <version>${sharpen.version}</version>
-          <scope>provided</scope>
         </dependency>
-
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>sharpen-core</artifactId>
-          <version>${sharpen.version}</version>
-          <scope>provided</scope>
         </dependency>
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>standard-framework-mapping</artifactId>
-          <version>${sharpen.version}</version>
         </dependency>
       </dependencies>
+      <properties>
+        <!-- Only the sharpen configuration classes are built, so skip everything related to the main sources -->
+        <maven.test.skip>true</maven.test.skip>
+        <maven.javadoc.skip>true</maven.javadoc.skip>
+        <maven.source.skip>true</maven.source.skip>
+        <!-- The main jar is not built, only the sharpen-configuration jar is installed -->
+        <allowIncompleteProjects>true</allowIncompleteProjects>
+        <sharpen.configCompilePhase>process-resources</sharpen.configCompilePhase>
+        <sharpen.configPackagePhase>package</sharpen.configPackagePhase>
+        <!-- compileSourceRoots of the compile-sharpen-config execution is only configurable since 3.10.0 -->
+        <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+        <maven.jar.version>3.4.2</maven.jar.version>
+      </properties>
       <build>
         <plugins>
           <plugin>
-            <groupId>org.codehaus.mojo</groupId>
-            <artifactId>build-helper-maven-plugin</artifactId>
-            <version>3.6.0</version>
+            <artifactId>maven-compiler-plugin</artifactId>
             <executions>
               <execution>
-                <id>add-sharpenConfiguration-source</id>
-                <phase>generate-sources</phase>
-                <goals>
-                  <goal>add-source</goal>
-                  <goal>add-resource</goal>
-                </goals>
-                <configuration>
-                  <sources>
-                    <source>${project.basedir}/src/sharpenconfig/java</source>
-                  </sources>
-                  <resources>
-                    <resource>
-                      <directory>${project.basedir}/src/sharpenconfig/resources</directory>
-                    </resource>
-                  </resources>
-                </configuration>
+                <id>default-compile</id>
+                <phase />
               </execution>
             </executions>
           </plugin>
           <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-jar-plugin</artifactId>
-            <version>3.4.2</version>
+            <groupId>org.apache.felix</groupId>
+            <artifactId>maven-bundle-plugin</artifactId>
             <executions>
               <execution>
-                <id>sharpen-config-jar</id>
-                <goals>
-                  <goal>jar</goal>
-                </goals>
-                <phase>package</phase>
-                <configuration>
-                  <classifier>sharpen-configuration</classifier>
-                  <includes>
-                    <include>**/SharpenConfig*.class</include>
-                    <include>**/sharpen.config.MappingConfiguration</include>
-                  </includes>
-                </configuration>
+                <id>bundle-manifest</id>
+                <phase />
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-resources-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>default-resources</id>
+                <phase />
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-jar-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>default-jar</id>
+                <phase />
               </execution>
             </executions>
           </plugin>
@@ -904,70 +1000,24 @@
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>sharpen-config</artifactId>
-          <version>${sharpen.version}</version>
-          <scope>provided</scope>
         </dependency>
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>sharpen-core</artifactId>
-          <version>${sharpen.version}</version>
-          <scope>provided</scope>
         </dependency>
         <dependency>
           <groupId>sharpen</groupId>
           <artifactId>standard-framework-mapping</artifactId>
-          <version>${sharpen.version}</version>
         </dependency>
       </dependencies>
+      <properties>
+        <sharpen.configCompilePhase>process-resources</sharpen.configCompilePhase>
+        <sharpen.configPackagePhase>package</sharpen.configPackagePhase>
+        <!-- compileSourceRoots of the compile-sharpen-config execution is only configurable since 3.10.0 -->
+        <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
+        <maven.jar.version>3.4.2</maven.jar.version>
+      </properties>
       <build>
-        <plugins>
-          <plugin>
-            <groupId>org.codehaus.mojo</groupId>
-            <artifactId>build-helper-maven-plugin</artifactId>
-            <version>3.6.0</version>
-            <executions>
-              <execution>
-                <id>add-sharpenConfiguration-source</id>
-                <phase>generate-sources</phase>
-                <goals>
-                  <goal>add-source</goal>
-                  <goal>add-resource</goal>
-                </goals>
-                <configuration>
-                  <sources>
-                    <source>${project.basedir}/src/sharpenconfig/java</source>
-                  </sources>
-                  <resources>
-                    <resource>
-                      <directory>${project.basedir}/src/sharpenconfig/resources</directory>
-                    </resource>
-                  </resources>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-jar-plugin</artifactId>
-            <version>3.4.2</version>
-            <executions>
-              <execution>
-                <id>sharpen-config-jar</id>
-                <goals>
-                  <goal>jar</goal>
-                </goals>
-                <phase>package</phase>
-                <configuration>
-                  <classifier>sharpen-configuration</classifier>
-                  <includes>
-                    <include>**/SharpenConfig*.class</include>
-                    <include>**/sharpen.config.MappingConfiguration</include>
-                  </includes>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
         <pluginManagement>
           <plugins>
             <plugin>
@@ -998,36 +1048,6 @@
             </plugin>
           </plugins>
         </pluginManagement>
-      </build>
-    </profile>
-    <profile>
-      <id>sharpen-configuration</id>
-      <activation>
-        <activeByDefault>true</activeByDefault>
-      </activation>
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-jar-plugin</artifactId>
-            <version>3.4.2</version>
-            <executions>
-              <execution>
-                <id>default-jar</id>
-                <goals>
-                  <goal>jar</goal>
-                </goals>
-                <phase>package</phase>
-                <configuration>
-                  <excludes>
-                    <exclude>**/SharpenConfig*.class</exclude>
-                    <exclude>**/sharpen.config.MappingConfiguration</exclude>
-                  </excludes>
-                </configuration>
-              </execution>
-            </executions>
-          </plugin>
-        </plugins>
       </build>
     </profile>
     <profile>

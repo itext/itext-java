@@ -55,11 +55,27 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.addFullName("iText.StyledXmlParser.Jsoup.Parser.TokenType");
         configurator.addFullName("iText.StyledXmlParser.Logs.StyledXmlParserLogMessageConstant");
         configurator.addFullName("iText.StyledXmlParser.Jsoup.Nodes.Syntax");
+        configurator.addFullName("iText.StyledXmlParser.Jsoup.Nodes.QuirksMode");
         configurator.mapType("com.itextpdf.styledxmlparser.jsoup.parser.Token.TokenType", "iText.StyledXmlParser.Jsoup.Parser.TokenType");
         configurator.mapType("com.itextpdf.styledxmlparser.jsoup.nodes.Document.QuirksMode", "iText.StyledXmlParser.Jsoup.Nodes.QuirksMode");
         configurator.mapType("com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings", "iText.StyledXmlParser.Jsoup.Nodes.OutputSettings");
         configurator.mapType("com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings.Syntax", "iText.StyledXmlParser.Jsoup.Nodes.Syntax");
         configurator.mapType("com.itextpdf.styledxmlparser.jsoup.select.Evaluator.Matches", "MatchesElement");
+        // The nested types these methods share their name with are renamed or moved above, so the methods keep
+        // their names.
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.select.Evaluator.matches", "Matches");
+        // Mapped by signature, a mapping by name would also rename the fields of the same name.
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.outputSettings()", "OutputSettings");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.outputSettings("
+                + "com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings)", "OutputSettings");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings.syntax()", "Syntax");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings.syntax("
+                + "com.itextpdf.styledxmlparser.jsoup.nodes.Document.OutputSettings.Syntax)", "Syntax");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.quirksMode()", "QuirksMode");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Document.quirksMode("
+                + "com.itextpdf.styledxmlparser.jsoup.nodes.Document.QuirksMode)", "QuirksMode");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.parser.Token.tokenType()", "TokenType");
+        configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.nodes.Attributes.dataset", "Dataset");
         configurator.keepInternalProtected("com.itextpdf.styledxmlparser.jsoup.integration.SafelistExtensionTest.OpenSafelist.isSafeAttribute");
         configurator.keepInternalProtected("com.itextpdf.styledxmlparser.jsoup.integration.SafelistExtensionTest.OpenSafelist.isSafeTag");
         configurator.mapMethod("com.itextpdf.styledxmlparser.jsoup.helper.DataUtil.emptyByteBuffer", "iText.StyledXmlParser.Jsoup.Helper.ByteBuffer.EmptyByteBuffer");
@@ -83,10 +99,6 @@ public class SharpenConfigMapping implements MappingConfiguration {
 
         configurator.mapStringLiteral("com.itextpdf.styledxmlparser.jsoup.integration.ParseTest.newsHref", "http://news.baidu.com/");
 
-        configurator.addCustomMember("com.itextpdf.styledxmlparser.css.pseudo.CssPseudoElementNode.AttributesStub",
-                SharpenConfigCustomMembers.getEnumerator);
-        configurator.addCustomMember("com.itextpdf.styledxmlparser.css.page.PageMarginBoxContextNode.AttributesStub",
-                SharpenConfigCustomMembers.getEnumerator);
         configurator.ignoreUsing("Java.IO");
     }
 

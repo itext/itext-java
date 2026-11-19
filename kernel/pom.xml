@@ -94,5 +94,34 @@
         </dependency>
       </dependencies>
     </profile>
+    <profile>
+      <id>build-sharpen-configs</id>
+      <dependencies>
+        <!-- Needed to compile the sharpen configuration, which uses the commons sharpen configuration classes -->
+        <dependency>
+          <groupId>com.itextpdf</groupId>
+          <artifactId>commons</artifactId>
+          <classifier>sharpen-configuration</classifier>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>with-sharpen</id>
+      <dependencies>
+        <!-- Needed to compile the sharpen configuration, which uses the commons sharpen configuration classes -->
+        <dependency>
+          <groupId>com.itextpdf</groupId>
+          <artifactId>commons</artifactId>
+          <classifier>sharpen-configuration</classifier>
+        </dependency>
+        <!-- Activating a profile in this pom disables the bouncy-castle-test profile, so its dependency is repeated here -->
+        <dependency>
+          <groupId>com.itextpdf</groupId>
+          <artifactId>bouncy-castle-adapter</artifactId>
+          <version>${project.version}</version>
+          <scope>test</scope>
+        </dependency>
+      </dependencies>
+    </profile>
   </profiles>
 </project>

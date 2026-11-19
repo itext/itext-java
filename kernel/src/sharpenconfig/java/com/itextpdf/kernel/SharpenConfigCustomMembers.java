@@ -28,15 +28,6 @@ public class SharpenConfigCustomMembers {
     public static final String encryptionPropertiesRandomBytes;
     public static final String cloneRectangle;
     public static final String cloneAffineTransform;
-    public static final String getEnumerator;
-
-    static {
-        getEnumerator =
-                "        /// <summary><inheritDoc/></summary>\n" +
-                        "        IEnumerator IEnumerable.GetEnumerator() {\n" +
-                        "            return GetEnumerator();\n" +
-                        "        }\n";
-    }
 
     static {
         cloneRectangle =

@@ -149,9 +149,15 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertNull", "NUnit.Framework.Assert.IsNull");
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertSame", "NUnit.Framework.Assert.AreSame");
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertNotSame", "NUnit.Framework.Assert.AreNotSame");
-        configurator.mapMethod("org.junit.jupiter.api.Assertions.fail", "NUnit.Framework.Assert.Fail");
+        // Sharpen emits the type arguments java infers for these generic methods, NUnit only has non generic ones.
+        configurator.mapMethod("org.junit.jupiter.api.Assertions.fail", "iText.Test.JUnitAssertions.Fail");
         configurator.mapMethod("org.junit.jupiter.api.Assumptions.assumeTrue", "NUnit.Framework.Assume.That");
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertDoesNotThrow", "NUnit.Framework.Assert.DoesNotThrow");
+        for (String messageParameter : Arrays.asList("", ",java.lang.String", ",java.util.function.Supplier")) {
+            configurator.mapMethod("org.junit.jupiter.api.Assertions.assertDoesNotThrow("
+                    + "org.junit.jupiter.api.function.ThrowingSupplier" + messageParameter + ")",
+                    "iText.Test.JUnitAssertions.DoesNotThrow");
+        }
         configurator.mapType("org.junit.jupiter.api.Assumptions", "NUnit.Framework.Assume");
         configurator.mapType("org.junit.jupiter.api.Assertions", "NUnit.Framework.Assert");
         configurator.mapType("org.junit.jupiter.api.BeforeEach", "NUnit.Framework.SetUp");
@@ -199,6 +205,15 @@ public class SharpenConfigMapping implements MappingConfiguration {
 
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertTrue", "NUnit.Framework.Assert.IsTrue", false);
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertThrows", "NUnit.Framework.Assert.Catch");
+        // The exception class is already emitted as the generic argument of Catch<T>.
+        configurator.mapMethodParametersOrder(
+                "org.junit.jupiter.api.Assertions.assertThrows(java.lang.Class,org.junit.jupiter.api.function.Executable)",
+                "2");
+        configurator.mapMethodParametersOrder(
+                "org.junit.jupiter.api.Assertions.assertThrows(java.lang.Class,org.junit.jupiter.api.function.Executable,java.lang.String)",
+                "2,3");
+        // Lambdas passed to the assertions refer to the functional interfaces of org.junit.jupiter.api.function.
+        configurator.ignoreUsing("NUnit.Framework.Function");
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertArrayEquals", "NUnit.Framework.Assert.AreEqual",
                 false);
         configurator.mapMethod("org.junit.jupiter.api.Assertions.assertSame", "NUnit.Framework.Assert.AreSame", false);

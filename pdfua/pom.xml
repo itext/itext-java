@@ -61,4 +61,29 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <profiles>
+    <profile>
+      <id>build-sharpen-configs</id>
+      <dependencies>
+        <!-- Needed to compile the sharpen configuration, which uses the commons sharpen configuration classes -->
+        <dependency>
+          <groupId>com.itextpdf</groupId>
+          <artifactId>commons</artifactId>
+          <classifier>sharpen-configuration</classifier>
+        </dependency>
+      </dependencies>
+    </profile>
+    <profile>
+      <id>with-sharpen</id>
+      <dependencies>
+        <!-- Needed to compile the sharpen configuration, which uses the commons sharpen configuration classes -->
+        <dependency>
+          <groupId>com.itextpdf</groupId>
+          <artifactId>commons</artifactId>
+          <classifier>sharpen-configuration</classifier>
+        </dependency>
+      </dependencies>
+    </profile>
+  </profiles>
 </project>
