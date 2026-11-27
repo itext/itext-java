@@ -39,6 +39,10 @@ public final class KernelExceptionMessageConstant {
 
     public static final String BAD_PASSWORD_HASH =
             "Password hash exceeds 48 bytes and extra bytes are not 0";
+    public static final String BEZIER_CURVE_TOLERANCE_IS_NOT_VALID =
+            "Bezier curve approximation tolerances must be finite and non-negative.";
+    public static final String BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE =
+            "Bezier curve control points coordinates must be finite.";
     public static final String CANNOT_ADD_KID_TO_THE_FLUSHED_ELEMENT = "Cannot add kid to the flushed element.";
     public static final String CANNOT_BE_EMBEDDED_DUE_TO_LICENSING_RESTRICTIONS =
             "{0} cannot be embedded due to licensing restrictions.";

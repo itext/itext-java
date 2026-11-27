@@ -22,19 +22,31 @@
  */
 package com.itextpdf.io.font.cmap;
 
+import com.itextpdf.commons.utils.MessageFormatUtil;
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.font.PdfEncodings;
+import com.itextpdf.io.logs.IoLogMessageConstant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public abstract class AbstractCMap {
 
+public abstract class AbstractCMap {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AbstractCMap.class);
+
+    /**
+     * Maximum number of character codes a single range ({@code begincidrange}/{@code beginbfrange} entry)
+     * may cover, i.e. the size of the whole 2-byte code space.
+     */
+    private static final long MAX_RANGE_SIZE = 65536L;
 
     private String cmapName;
     private String registry;
     private String ordering;
     private int supplement;
-    
+
     public String getName() {
         return cmapName;
     }
@@ -42,7 +54,7 @@ public abstract class AbstractCMap {
     void setName(String cmapName) {
         this.cmapName = cmapName;
     }
-    
+
     public String getOrdering() {
         return ordering;
     }
@@ -50,7 +62,7 @@ public abstract class AbstractCMap {
     void setOrdering(String ordering) {
         this.ordering = ordering;
     }
-    
+
     public String getRegistry() {
         return registry;
     }
@@ -58,11 +70,11 @@ public abstract class AbstractCMap {
     void setRegistry(String registry) {
         this.registry = registry;
     }
-    
+
     public int getSupplement() {
         return supplement;
     }
-    
+
     void setSupplement(int supplement) {
         this.supplement = supplement;
     }
@@ -71,27 +83,35 @@ public abstract class AbstractCMap {
 
     void addCodeSpaceRange(byte[] low, byte[] high) {
     }
-    
+
     void addRange(String from, String to, CMapObject code) {
         byte[] a1 = decodeStringToByte(from);
         byte[] a2 = decodeStringToByte(to);
         if (a1.length != a2.length || a1.length == 0) {
-            throw new IllegalArgumentException("Invalid map.");
+            throw new IllegalArgumentException(MessageFormatUtil.format(
+                    IoExceptionMessageConstant.CMAP_RANGE_CODE_LENGTH_MISMATCH, a1.length, a2.length));
         }
         byte[] sout = null;
         if (code.isString()) {
             sout = decodeStringToByte(code.toString());
         }
-        int start = byteArrayToInt(a1);
-        int end = byteArrayToInt(a2);
-        for (int k = start; k <= end; ++k) {
-            intToByteArray(k, a1);
+        // Unsigned values: 4-byte codes with the high bit set must not become negative.
+        long start = byteArrayToInt(a1) & 0xFFFFFFFFL;
+        long end = byteArrayToInt(a2) & 0xFFFFFFFFL;
+        long rangeSize = end - start + 1;
+        if (rangeSize > MAX_RANGE_SIZE) {
+            LOGGER.error(MessageFormatUtil.format(
+                    IoLogMessageConstant.CMAP_RANGE_IS_TOO_LARGE, rangeSize, MAX_RANGE_SIZE));
+            return;
+        }
+        for (long k = start; k <= end; ++k) {
+            intToByteArray((int) k, a1);
             String mark = PdfEncodings.convertToString(a1, null);
             if (code.isArray()) {
                 List<CMapObject> codes = (ArrayList<CMapObject>) code.getValue();
-                addChar(mark, codes.get(k - start));
+                addChar(mark, codes.get((int) (k - start)));
             } else if (code.isNumber()) {
-                int nn = (int)code.getValue() + k - start;
+                int nn = (int) code.getValue() + (int) (k - start);
                 addChar(mark, new CMapObject(CMapObject.NUMBER, nn));
             } else if (code.isString()) {
                 CMapObject s1 = new CMapObject(CMapObject.HEX_STRING, sout);
@@ -101,7 +121,7 @@ public abstract class AbstractCMap {
             }
         }
     }
-    
+
 //    protected static byte[] toByteArray(String value) {
 //        if (PdfEncodings.isPdfDocEncoding(value)) {
 //            return PdfEncodings.convertToBytes(value, PdfEncodings.PDF_DOC_ENCODING);
@@ -113,7 +133,7 @@ public abstract class AbstractCMap {
     public static byte[] decodeStringToByte(String range) {
         byte[] bytes = new byte[range.length()];
         for (int i = 0; i < range.length(); i++) {
-            bytes[i] = (byte)range.charAt(i);
+            bytes[i] = (byte) range.charAt(i);
         }
         return bytes;
     }
@@ -123,7 +143,7 @@ public abstract class AbstractCMap {
         if (isHexWriting) {
             return PdfEncodings.convertToString(bytes, PdfEncodings.UNICODE_BIG_UNMARKED);
         } else {
-            if (bytes.length >= 2 && bytes[0] == (byte)0xfe && bytes[1] == (byte)0xff) {
+            if (bytes.length >= 2 && bytes[0] == (byte) 0xfe && bytes[1] == (byte) 0xff) {
                 return PdfEncodings.convertToString(bytes, PdfEncodings.UNICODE_BIG);
             } else {
                 return PdfEncodings.convertToString(bytes, PdfEncodings.PDF_DOC_ENCODING);
@@ -133,7 +153,7 @@ public abstract class AbstractCMap {
 
     private static void intToByteArray(int n, byte[] b) {
         for (int k = b.length - 1; k >= 0; --k) {
-            b[k] = (byte)n;
+            b[k] = (byte) n;
             n = n >>> 8;
         }
     }
