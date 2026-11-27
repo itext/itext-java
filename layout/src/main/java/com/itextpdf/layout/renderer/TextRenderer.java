@@ -1574,6 +1574,51 @@ public class TextRenderer extends AbstractRenderer implements ILeafElementRender
         splitRenderer.isLastRendererForModelElement = false;
         splitRenderer.addAllProperties(getOwnProperties());
 
+        // Remove right/bottom side properties from split renderer to mimic CSS behavior
+        // of not having margins/paddings/borders on the side of the split text
+        // Don't do it for pure layout yet as it might be a behavior change
+        final boolean isFragmented = RenderingMode.HTML_MODE == this.<RenderingMode>getProperty(Property.RENDERING_MODE)
+                && initialOverflowTextPos > text.getStart() && initialOverflowTextPos < text.getEnd();
+        if (isFragmented) {
+            if (isVerticalWriting()) {
+                UnitValue[] vMargins = getMargins();
+                Border[] vBorders = getBorders();
+                UnitValue[] vPaddings = getPaddings();
+                final float bottomSideAdjustment = vMargins[BOTTOM_SIDE].getValue()
+                        + (vBorders[BOTTOM_SIDE] != null ? vBorders[BOTTOM_SIDE].getWidth() : 0f)
+                        + vPaddings[BOTTOM_SIDE].getValue();
+                splitRenderer.setProperty(Property.MARGIN_BOTTOM, UnitValue.createPointValue(0));
+                splitRenderer.setProperty(Property.PADDING_BOTTOM, UnitValue.createPointValue(0));
+                splitRenderer.setProperty(Property.BORDER_BOTTOM, null);
+                splitRenderer.setProperty(Property.BORDER_BOTTOM_LEFT_RADIUS, null);
+                splitRenderer.setProperty(Property.BORDER_BOTTOM_RIGHT_RADIUS, null);
+                // Shrink occupiedArea height to not include the removed bottom side
+                splitRenderer.occupiedArea.getBBox().setHeight(
+                        splitRenderer.occupiedArea.getBBox().getHeight() - bottomSideAdjustment);
+                splitRenderer.occupiedArea.getBBox().moveUp(bottomSideAdjustment);
+                this.occupiedArea.getBBox().setHeight(
+                        splitRenderer.occupiedArea.getBBox().getHeight() - bottomSideAdjustment);
+                this.occupiedArea.getBBox().moveUp(bottomSideAdjustment);
+            } else {
+                UnitValue[] hMargins = getMargins();
+                Border[] hBorders = getBorders();
+                UnitValue[] hPaddings = getPaddings();
+                final float rightSideAdjustment = hMargins[RIGHT_SIDE].getValue()
+                        + (hBorders[RIGHT_SIDE] != null ? hBorders[RIGHT_SIDE].getWidth() : 0f)
+                        + hPaddings[RIGHT_SIDE].getValue();
+                splitRenderer.setProperty(Property.MARGIN_RIGHT, UnitValue.createPointValue(0));
+                splitRenderer.setProperty(Property.PADDING_RIGHT, UnitValue.createPointValue(0));
+                splitRenderer.setProperty(Property.BORDER_RIGHT, null);
+                splitRenderer.setProperty(Property.BORDER_TOP_RIGHT_RADIUS, null);
+                splitRenderer.setProperty(Property.BORDER_BOTTOM_RIGHT_RADIUS, null);
+                // Shrink occupiedArea width to not include the removed right side
+                splitRenderer.occupiedArea.getBBox().setWidth(
+                        splitRenderer.occupiedArea.getBBox().getWidth() - rightSideAdjustment);
+                this.occupiedArea.getBBox().setWidth(
+                        splitRenderer.occupiedArea.getBBox().getWidth() - rightSideAdjustment);
+            }
+        }
+
         TextRenderer overflowRenderer = createOverflowRenderer();
         newText = new GlyphLine(text);
         newText.setStart(initialOverflowTextPos);
@@ -1582,6 +1627,25 @@ public class TextRenderer extends AbstractRenderer implements ILeafElementRender
         overflowRenderer.otfFeaturesApplied = otfFeaturesApplied;
         overflowRenderer.parent = parent;
         overflowRenderer.addAllProperties(getOwnProperties());
+
+        // Remove left/top side properties from overflow renderer to mimic CSS behavior
+        // of not having margins/paddings/borders on the side of the overflowed text
+        // Don't do it for pure layout yet as it might be a behavior change
+        if (isFragmented) {
+            if (isVerticalWriting()) {
+                overflowRenderer.setProperty(Property.MARGIN_TOP, UnitValue.createPointValue(0));
+                overflowRenderer.setProperty(Property.PADDING_TOP, UnitValue.createPointValue(0));
+                overflowRenderer.setProperty(Property.BORDER_TOP, null);
+                overflowRenderer.setProperty(Property.BORDER_TOP_LEFT_RADIUS, null);
+                overflowRenderer.setProperty(Property.BORDER_TOP_RIGHT_RADIUS, null);
+            } else {
+                overflowRenderer.setProperty(Property.MARGIN_LEFT, UnitValue.createPointValue(0));
+                overflowRenderer.setProperty(Property.PADDING_LEFT, UnitValue.createPointValue(0));
+                overflowRenderer.setProperty(Property.BORDER_LEFT, null);
+                overflowRenderer.setProperty(Property.BORDER_TOP_LEFT_RADIUS, null);
+                overflowRenderer.setProperty(Property.BORDER_BOTTOM_LEFT_RADIUS, null);
+            }
+        }
 
         if (specialScriptsWordBreakPoints != null) {
             if (specialScriptsWordBreakPoints.isEmpty()) {
@@ -2302,13 +2366,18 @@ public class TextRenderer extends AbstractRenderer implements ILeafElementRender
 
     private void updateFontAndText() {
         if (strToBeConverted != null) {
-            PdfFont newFont;
-            try {
-                newFont = getPropertyAsFont(Property.FONT);
-            } catch (ClassCastException cce) {
+            final Object fontProperty = this.<Object>getProperty(Property.FONT);
+            final PdfFont newFont;
+            if (fontProperty instanceof PdfFont) {
+                newFont = (PdfFont) fontProperty;
+            } else {
+                // This is the normal path for the absolutely positioned renderers
                 newFont = resolveFirstPdfFont();
-                if (!strToBeConverted.isEmpty()) {
-                    LOGGER.error(() -> IoLogMessageConstant.FONT_PROPERTY_MUST_BE_PDF_FONT_OBJECT);
+                if (newFont == null) {
+                    if (!strToBeConverted.isEmpty()) {
+                        LOGGER.error(() -> IoLogMessageConstant.FONT_PROPERTY_MUST_BE_PDF_FONT_OBJECT);
+                    }
+                    return;
                 }
             }
             GlyphLine newText = newFont.createGlyphLine(strToBeConverted);

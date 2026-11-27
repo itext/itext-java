@@ -32,6 +32,8 @@ import com.itextpdf.kernel.geom.Rectangle;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
+import com.itextpdf.layout.borders.Border;
+import com.itextpdf.layout.borders.SolidBorder;
 import com.itextpdf.layout.element.Paragraph;
 import com.itextpdf.layout.element.Text;
 import com.itextpdf.layout.font.FontProvider;
@@ -89,10 +91,7 @@ public class TextRendererTest extends RendererUnitTest {
     }
 
     @Test
-    @LogMessages(messages = {
-            @LogMessage(messageTemplate = IoLogMessageConstant.FONT_PROPERTY_MUST_BE_PDF_FONT_OBJECT)
-    })
-    public void setTextException() {
+    public void setTextStringParamTest() {
         final String val = "other text";
         final String fontName = "Helvetica";
         TextRenderer rend = (TextRenderer) new Text("basic text").getRenderer();
@@ -164,9 +163,6 @@ public class TextRendererTest extends RendererUnitTest {
      * not supported. Adding this support is the subject of DEVSIX-1393.
      */
     @Test
-    @LogMessages(messages = {
-            @LogMessage(messageTemplate = IoLogMessageConstant.FONT_PROPERTY_MUST_BE_PDF_FONT_OBJECT)
-    })
     public void setFontAsText() {
         PdfDocument pdfDoc = new PdfDocument(new PdfWriter(new ByteArrayOutputStream()));
         pdfDoc.addNewPage();
@@ -391,5 +387,46 @@ public class TextRendererTest extends RendererUnitTest {
         MinMaxWidth minMaxWidth = textRenderer.getMinMaxWidth();
         Assertions.assertEquals(expectedMinWidth, minMaxWidth.getMinWidth(), 0.01f);
         Assertions.assertEquals(expectedMaxWidth, minMaxWidth.getMaxWidth(), 0.01f);
+    }
+
+    @Test
+    public void wholeTextPushedToNextAreaKeepsLeftSideInHtmlModeTest() {
+        TextRenderer renderer = createHtmlModeTextRenderer("hello");
+
+        // Height too small for a line, so the whole text overflows
+        LayoutResult result = renderer.layout(createLayoutContext(100, 1));
+
+        Assertions.assertEquals(LayoutResult.NOTHING, result.getStatus());
+        IRenderer overflow = result.getOverflowRenderer();
+        Assertions.assertEquals(10F, overflow.<UnitValue>getProperty(Property.MARGIN_LEFT).getValue(), EPS);
+        Assertions.assertEquals(5F, overflow.<UnitValue>getProperty(Property.PADDING_LEFT).getValue(), EPS);
+        Assertions.assertNotNull(overflow.<Border>getProperty(Property.BORDER_LEFT));
+    }
+
+    @Test
+    public void lastFragmentKeepsRightSideInHtmlModeTest() {
+        TextRenderer renderer = createHtmlModeTextRenderer("hello\n");
+
+        LayoutResult result = renderer.layout(createLayoutContext(500, 100));
+
+        Assertions.assertEquals(LayoutResult.FULL, result.getStatus());
+        IRenderer split = result.getSplitRenderer();
+        Assertions.assertEquals(10F, split.<UnitValue>getProperty(Property.MARGIN_RIGHT).getValue(), EPS);
+        Assertions.assertEquals(5F, split.<UnitValue>getProperty(Property.PADDING_RIGHT).getValue(), EPS);
+        Assertions.assertNotNull(split.<Border>getProperty(Property.BORDER_RIGHT));
+    }
+
+    private static TextRenderer createHtmlModeTextRenderer(String str) {
+        Document doc = createDummyDocument();
+        TextRenderer renderer = new TextRenderer(new Text(str));
+        renderer.setParent(doc.getRenderer());
+        renderer.setProperty(Property.RENDERING_MODE, RenderingMode.HTML_MODE);
+        renderer.setProperty(Property.MARGIN_LEFT, UnitValue.createPointValue(10F));
+        renderer.setProperty(Property.MARGIN_RIGHT, UnitValue.createPointValue(10F));
+        renderer.setProperty(Property.PADDING_LEFT, UnitValue.createPointValue(5F));
+        renderer.setProperty(Property.PADDING_RIGHT, UnitValue.createPointValue(5F));
+        renderer.setProperty(Property.BORDER_LEFT, new SolidBorder(2F));
+        renderer.setProperty(Property.BORDER_RIGHT, new SolidBorder(2F));
+        return renderer;
     }
 }
