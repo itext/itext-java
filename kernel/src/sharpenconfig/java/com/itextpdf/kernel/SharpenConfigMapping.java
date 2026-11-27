@@ -165,6 +165,7 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.addCustomUsingDeclaration("com.itextpdf.kernel.pdf.PdfDictionaryTest", Collections.singletonList("iText.Commons.Internal.Runtime"));
         configurator.addCustomUsingDeclaration("com.itextpdf.kernel.colors.DeviceRgb", Arrays.asList("iText.Commons.Utils"));
         configurator.mapMethod("com.itextpdf.kernel.pdf.annot.PdfSoundAnnotation.correctWavFile", "iText.Commons.Utils.JavaUtil.CorrectWavFile", false);
+        configurator.mapMethod("java.lang.Double.isFinite", "iText.Commons.Utils.JavaUtil.IsFinite");
     }
 
     @Override

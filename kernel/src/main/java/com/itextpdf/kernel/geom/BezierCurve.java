@@ -22,6 +22,9 @@
  */
 package com.itextpdf.kernel.geom;
 
+import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
+import com.itextpdf.kernel.exceptions.PdfException;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -86,17 +89,8 @@ public class BezierCurve implements IShape {
      * for this bezier curve.
      */
     public List<Point> getPiecewiseLinearApproximation() {
-        List<Point> points = new ArrayList<>();
-        points.add(controlPoints.get(0));
-
-        recursiveApproximation(controlPoints.get(0).getX(), controlPoints.get(0).getY(),
-                controlPoints.get(1).getX(), controlPoints.get(1).getY(),
-                controlPoints.get(2).getX(), controlPoints.get(2).getY(),
-                controlPoints.get(3).getX(), controlPoints.get(3).getY(), points, curveCollinearityEpsilon,
-                distanceToleranceSquare, distanceToleranceManhattan);
-
-        points.add(controlPoints.get(controlPoints.size() - 1));
-        return points;
+        return getPiecewiseLinearApproximation(curveCollinearityEpsilon, distanceToleranceSquare,
+                distanceToleranceManhattan);
     }
 
     /**
@@ -116,6 +110,11 @@ public class BezierCurve implements IShape {
             double distanceToleranceSquare,
             double distanceToleranceManhattan
     ) {
+        if (!isValidTolerance(curveCollinearityEpsilon) || !isValidTolerance(distanceToleranceSquare)
+                || !isValidTolerance(distanceToleranceManhattan)) {
+            throw new PdfException(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID);
+        }
+
         List<Point> points = new ArrayList<>();
         points.add(controlPoints.get(0));
 
@@ -129,10 +128,21 @@ public class BezierCurve implements IShape {
         return points;
     }
 
+    private static boolean isValidTolerance(double tolerance) {
+        return Double.isFinite(tolerance) && tolerance >= 0;
+    }
+
     // Based on the De Casteljau's algorithm
     private static void recursiveApproximation(double x1, double y1, double x2, double y2,
             double x3, double y3, double x4, double y4, List<Point> points,
             double curveCollinearityEpsilon, double distanceToleranceSquare, double distanceToleranceManhattan) {
+        // Infinite or NaN coordinates never satisfy the termination criteria, which leads to a StackOverflowError.
+        if (!Double.isFinite(x1) || !Double.isFinite(y1) || !Double.isFinite(x2) || !Double.isFinite(y2)
+                || !Double.isFinite(x3) || !Double.isFinite(y3) || !Double.isFinite(x4)
+                || !Double.isFinite(y4)) {
+            throw new PdfException(KernelExceptionMessageConstant.BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE);
+        }
+
         // Subdivision using the De Casteljau's algorithm (t = 0.5)
         double x12 = (x1 + x2) / 2;
         double y12 = (y1 + y2) / 2;

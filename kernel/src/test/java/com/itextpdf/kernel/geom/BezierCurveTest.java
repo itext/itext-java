@@ -22,6 +22,8 @@
  */
 package com.itextpdf.kernel.geom;
 
+import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
+import com.itextpdf.kernel.exceptions.PdfException;
 import com.itextpdf.test.ExtendedITextTest;
 
 import java.util.Arrays;
@@ -132,5 +134,81 @@ public class BezierCurveTest extends ExtendedITextTest {
         } finally {
             BezierCurve.distanceToleranceManhattan = oldDistanceToleranceManhattan;
         }
+    }
+
+    @Test
+    public void positiveInfiniteControlPointTest() {
+        List<Point> controlPoints = Arrays.asList(new Point(Double.POSITIVE_INFINITY, 0), new Point(-5, 20),
+                new Point(7, -15), new Point(20, 5));
+        BezierCurve curve = new BezierCurve(controlPoints);
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation());
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE,
+                e.getMessage());
+    }
+
+    @Test
+    public void negativeInfiniteControlPointTest() {
+        List<Point> controlPoints = Arrays.asList(new Point(0, 0), new Point(-5, Double.NEGATIVE_INFINITY),
+                new Point(7, -15), new Point(20, 5));
+        BezierCurve curve = new BezierCurve(controlPoints);
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation());
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE,
+                e.getMessage());
+    }
+
+    @Test
+    public void nanControlPointTest() {
+        List<Point> controlPoints = Arrays.asList(new Point(0, 0), new Point(-5, 20),
+                new Point(Double.NaN, -15), new Point(20, 5));
+        BezierCurve curve = new BezierCurve(controlPoints);
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation());
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE,
+                e.getMessage());
+    }
+
+    @Test
+    public void nanDistanceToleranceManhattanTest() {
+        BezierCurve curve = createCurve();
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation(4.0, 0.025, Double.NaN));
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID, e.getMessage());
+    }
+
+    @Test
+    public void infiniteDistanceToleranceSquareTest() {
+        BezierCurve curve = createCurve();
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation(4.0, Double.POSITIVE_INFINITY, 0.4));
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID, e.getMessage());
+    }
+
+    @Test
+    public void negativeCurveCollinearityEpsilonTest() {
+        BezierCurve curve = createCurve();
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation(-4.0, 0.025, 0.4));
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID, e.getMessage());
+    }
+
+    @Test
+    public void negativeDistanceToleranceManhattanTest() {
+        BezierCurve curve = createCurve();
+        Exception e = Assertions.assertThrows(PdfException.class,
+                () -> curve.getPiecewiseLinearApproximation(4.0, 0.025, -0.4));
+        Assertions.assertEquals(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID, e.getMessage());
+    }
+
+    @Test
+    public void zeroCurveCollinearityEpsilonTest() {
+        BezierCurve curve = createCurve();
+        Assertions.assertDoesNotThrow(() -> curve.getPiecewiseLinearApproximation(0.0, 0.025, 0.4));
+    }
+
+    private static BezierCurve createCurve() {
+        return new BezierCurve(Arrays.asList(new Point(0, 0), new Point(-5, 20),
+                new Point(7, -15), new Point(20, 5)));
     }
 }

@@ -58,6 +58,8 @@ public final class IoExceptionMessageConstant {
             "CCITT compression type must be CCITTG4, CCITTG3_1D or CCITTG3_2D.";
     public static final String CHARACTER_CODE_EXCEPTION = "Character code exception.";
     public static final String CMAP_TABLE_MERGING_IS_NOT_SUPPORTED = "cmap table merging isn't supported.";
+    public static final String CMAP_RANGE_CODE_LENGTH_MISMATCH = "Invalid CMap range: the start and end codes must " +
+            "not be empty and must have the same length in bytes, but they are {0} and {1} bytes long.";
     public static final String CMAP_WAS_NOT_FOUND = "The CMap {0} was not found.";
     @Deprecated
     public static final String COLOR_DEPTH_IS_NOT_SUPPORTED = "The color depth {0} is not supported.";
