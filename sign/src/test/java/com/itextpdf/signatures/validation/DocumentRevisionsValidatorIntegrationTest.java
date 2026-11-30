@@ -1223,7 +1223,7 @@ public class DocumentRevisionsValidatorIntegrationTest extends ExtendedITextTest
 
     @Test
     @LogMessages(messages = @LogMessage(
-            messageTemplate = FormsLogMessageConstants.FORM_FIELD_HAS_CYCLED_PARENT_STRUCTURE, count = 4))
+            messageTemplate = FormsLogMessageConstants.FORM_FIELD_HAS_CYCLED_PARENT_STRUCTURE, count = 3))
     public void parentRecursionTest() throws IOException {
         setUp(false);
         try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "parentRecursion.pdf"))) {
@@ -1231,6 +1231,45 @@ public class DocumentRevisionsValidatorIntegrationTest extends ExtendedITextTest
             ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
 
             AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+        }
+    }
+
+    @Test
+    public void linearizedMainRevisionSignedTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "linearizedMainRevisionSigned.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID)
+                    .hasNumberOfFailures(0).hasNumberOfLogs(0));
+        }
+    }
+
+    @Test
+    public void hiddenSignatureInFakeLinearizedRevisionTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "hiddenSignatureInFakeLinearizedRevision.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            // The idea of this test is to check that the validator does not merge revisions when the signature is
+            // in the first page linearized revision but absent in its xref table. It does not merge.
+            // But later iText is not able to read the first page revision and throws an exception
+            // (REVISIONS_READING_EXCEPTION). So that the validator can't determine the revision of the signature
+            // instead of reporting PAGE_MODIFIED.
+            // If the validator merged revisions, it would report only SIGNATURE_REVISION_NOT_FOUND
+            // and not REVISIONS_READING_EXCEPTION.
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(2).hasNumberOfLogs(2)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.REVISIONS_READING_EXCEPTION)
+                            .withStatus(ReportItemStatus.INDETERMINATE))
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.SIGNATURE_REVISION_NOT_FOUND)
+                            .withStatus(ReportItemStatus.INVALID)));
         }
     }
 }
