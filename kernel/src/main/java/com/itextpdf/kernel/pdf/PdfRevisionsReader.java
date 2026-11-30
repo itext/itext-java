@@ -69,7 +69,7 @@ public class PdfRevisionsReader {
     /**
      * Gets information about PDF document revisions.
      *
-     * @return {@link List} of {@link DocumentRevision} objects
+     * @return {@link List} of {@link DocumentRevision} objects, sorted in ascending order of their EOF offsets
      *
      * @throws IOException in case of input-output related exceptions during PDF document reading
      */
@@ -90,7 +90,10 @@ public class PdfRevisionsReader {
                 newReader.readXref();
                 documentRevisions = xrefProcessor.getDocumentRevisions();
             }
+            // Revisions are read newest first. Reverse them so that revisions with identical EOF offsets
+            // end up in the opposite order to the reading order.
             Collections.reverse(documentRevisions);
+            Collections.sort(documentRevisions, (first, second) -> Long.compare(first.getEofOffset(), second.getEofOffset()));
         }
         return documentRevisions;
     }
