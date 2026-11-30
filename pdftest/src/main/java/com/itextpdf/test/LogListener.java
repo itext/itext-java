@@ -33,31 +33,46 @@ import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.LoggingEvent;
 import ch.qos.logback.classic.spi.StackTraceElementProxy;
 import ch.qos.logback.core.read.ListAppender;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.BeforeTestExecutionCallback;
+import org.junit.jupiter.api.extension.DynamicTestInvocationContext;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.InvocationInterceptor;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.LoggerFactory;
 import org.slf4j.helpers.SubstituteLoggerFactory;
 
-public class LogListener implements BeforeTestExecutionCallback, AfterTestExecutionCallback, BeforeAllCallback {
+public class LogListener implements BeforeTestExecutionCallback, AfterTestExecutionCallback, BeforeAllCallback,
+        InvocationInterceptor {
 
     private static final String ROOT_ITEXT_PACKAGE = "com.itextpdf";
     private static final String ITEXT_LICENCING_PACKAGE = "com.itextpdf.licensing";
     private static final String ITEXT_ACTIONS_PACKAGE = "com.itextpdf.commons.actions.processors";
     private static final String TOKEN_ITEXT_LOGLEVEL = "ITEXT_SILENT_MODE";
+    private static final String JUNIT_PARALLEL_ENABLED = "junit.jupiter.execution.parallel.enabled";
 
     private static final String DEFAULT_THREAD_ID = "1";
-    private AtomicBoolean threadsAware;
+    // Shared by all the listener instances, because the appender is shared as well and has to tag the events
+    // with the same owner id as the one used to check them.
+    private static final AtomicBoolean threadsAware = new AtomicBoolean(false);
+
+    // Tests which are currently between their before and after test execution callbacks.
+    private static final Set<String> runningTests = ConcurrentHashMap.newKeySet();
+    // Tests the current thread is logging for. It is a stack, because while a test waits for its forked tasks
+    // (e.g. dynamic tests of a test factory) the fork join pool can run another test on the same thread.
+    private static final ThreadLocal<Deque<String>> testsOfCurrentThread = ThreadLocal.withInitial(ArrayDeque::new);
 
     private static CustomListAppender<ILoggingEvent> listAppender;
     private static ILoggerFactory lc;
@@ -80,6 +95,9 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
     @Override
     public void beforeTestExecution(ExtensionContext extensionContext) {
         synchronized(LogListener.class) {
+            String testId = extensionContext.getUniqueId();
+            runningTests.add(testId);
+            testsOfCurrentThread.get().push(testId);
             LogMessages logMessages = LoggerHelper.getTestAnnotation(extensionContext, LogMessages.class);
             if (logMessages != null) {
                 Map<String, Boolean> expectedTemplates = new HashMap<>();
@@ -95,15 +113,40 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
     @Override
     public void afterTestExecution(ExtensionContext context) {
         synchronized(LogListener.class) {
-            checkLogMessages(context);
+            try {
+                checkLogMessages(context);
+            } finally {
+                testsOfCurrentThread.get().pop();
+                runningTests.remove(context.getUniqueId());
+            }
+        }
+    }
+
+    @Override
+    public void interceptDynamicTest(Invocation<Void> invocation, DynamicTestInvocationContext invocationContext,
+            ExtensionContext extensionContext) throws Throwable {
+        // A dynamic test can run on any thread of the pool, so its logs are attributed to the test factory
+        // which created it and which checks them.
+        String factoryId = findRunningTestId(extensionContext);
+        if (factoryId == null) {
+            invocation.proceed();
+            return;
+        }
+        testsOfCurrentThread.get().push(factoryId);
+        try {
+            invocation.proceed();
+        } finally {
+            testsOfCurrentThread.get().pop();
         }
     }
 
     @Override
     public void beforeAll(ExtensionContext extensionContext) {
-        if (threadsAware == null) {
-            ExecutionMode executionMode = extensionContext.getExecutionMode();
-            threadsAware = new AtomicBoolean(executionMode == ExecutionMode.CONCURRENT);
+        boolean parallelEnabled = extensionContext.getConfigurationParameter(JUNIT_PARALLEL_ENABLED)
+                .map(Boolean::parseBoolean).orElse(false);
+        // Once enabled it is never disabled again, so that a test never changes thread id while it is running.
+        if (parallelEnabled || extensionContext.getExecutionMode() == ExecutionMode.CONCURRENT) {
+            threadsAware.set(true);
         }
     }
 
@@ -121,7 +164,7 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
                 if (isLevelCompatible(loggingStatement.logLevel(), event.getLevel())
                         && LoggerHelper
                         .equalsMessageByTemplate(event.getFormattedMessage(), loggingStatement.messageTemplate())
-                        && (event.getThreadName().equals(getThreadId()))) {
+                        && (event.getThreadName().equals(getLogOwnerId()))) {
                     count++;
                 }
             }
@@ -146,10 +189,10 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
         }
     }
 
-    private int getSizeBy(String threadId) {
+    private int getSizeBy(String ownerId) {
         int nOfEvents = 0;
             for (ILoggingEvent iLoggingEvent : listAppender.list) {
-                if (Objects.equals(iLoggingEvent.getThreadName(), threadId)) {
+                if (Objects.equals(iLoggingEvent.getThreadName(), ownerId)) {
                     nOfEvents++;
                 }
             }
@@ -190,7 +233,7 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
             }
         }
 
-        final int size = getSizeBy(getThreadId());
+        final int size = getSizeBy(getLogOwnerId());
         if (size > checkedMessages) {
             listAppender.clear();
             LoggerHelper.failWrongTotalCount(size, checkedMessages, context, loggedMessages);
@@ -206,16 +249,40 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
         return s;
     }
 
-    private String getThreadId() {
-        if (threadsAware != null && threadsAware.get()) {
-            return String.valueOf(Thread.currentThread().getId());
-        } else {
+    private static String findRunningTestId(ExtensionContext extensionContext) {
+        ExtensionContext current = extensionContext.getParent().orElse(null);
+        while (current != null) {
+            if (runningTests.contains(current.getUniqueId())) {
+                return current.getUniqueId();
+            }
+            current = current.getParent().orElse(null);
+        }
+        return null;
+    }
+
+    /**
+     * Gets the id which tags the logged events and is used to look them up when checking a test.
+     *
+     * <p>
+     * In parallel mode this is the id of the test the current thread is running, so that tests sharing a thread
+     * or splitting their work over several threads still get their own messages. Threads which are not running
+     * a test, e.g. threads started by a test itself, fall back to their thread id.
+     *
+     * @return the id of the owner of the events logged by the current thread
+     */
+    private static String getLogOwnerId() {
+        if (!threadsAware.get()) {
             return DEFAULT_THREAD_ID;
         }
+        Deque<String> tests = testsOfCurrentThread.get();
+        if (tests.isEmpty()) {
+            return String.valueOf(Thread.currentThread().getId());
+        }
+        return tests.peek();
     }
 
     private class CustomListAppender<E> extends ListAppender<ILoggingEvent> {
-        // Thread id - templates
+        // Log owner id - templates
         private Map<String, Map<String, Boolean>> expectedTemplates = new ConcurrentHashMap<>();
         private  final boolean runTestsInSilentMode;
 
@@ -224,35 +291,28 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
         }
 
         public void setExpectedTemplates(Map<String, Boolean> expectedTemplates) {
-            String threadId = getThreadId();
-            if (!this.expectedTemplates.containsKey(threadId)) {
-                this.expectedTemplates.put(threadId, new HashMap<>());
-            }
-            this.expectedTemplates.get(threadId).clear();
-            this.expectedTemplates.get(threadId).putAll(expectedTemplates);
+            this.expectedTemplates.put(getLogOwnerId(), new HashMap<>(expectedTemplates));
         }
 
         public void clear() {
-            String threadId = getThreadId();
-                list.removeIf(next -> Objects.equals(next.getThreadName(), threadId));
-            if (expectedTemplates.containsKey(threadId)) {
-                expectedTemplates.get(threadId).clear();
-            }
+            String ownerId = getLogOwnerId();
+            list.removeIf(next -> Objects.equals(next.getThreadName(), ownerId));
+            expectedTemplates.remove(ownerId);
         }
 
         @Override
         protected void append(ILoggingEvent e) {
-            String threadId = getThreadId();
+            String ownerId = getLogOwnerId();
 
-            if(!isExpectedMessageQuiet(e.getMessage(), threadId)){
+            if(!isExpectedMessageQuiet(e.getMessage(), ownerId)){
                 if (shouldPrintMessage(e)){
                     System.out.println(e.getLoggerName() + " " + e.getLevel() + " " + e.getMessage());
                 }
             }
             printStackTraceIfAny(e);
 
-            if (e.getLevel().isGreaterOrEqual(Level.WARN) || isExpectedMessage(e.getMessage(), threadId)) {
-                ((LoggingEvent) e).setThreadName(threadId);
+            if (e.getLevel().isGreaterOrEqual(Level.WARN) || isExpectedMessage(e.getMessage(), ownerId)) {
+                ((LoggingEvent) e).setThreadName(ownerId);
                 synchronized(LogListener.class) {
                     this.list.add(e);
                 }
@@ -270,9 +330,9 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
             return !runTestsInSilentMode;
         }
 
-        private boolean isExpectedMessage(String message, String threadId) {
-            if (message != null && expectedTemplates.containsKey(threadId)) {
-                for (String template : expectedTemplates.get(threadId).keySet()) {
+        private boolean isExpectedMessage(String message, String ownerId) {
+            if (message != null && expectedTemplates.containsKey(ownerId)) {
+                for (String template : expectedTemplates.get(ownerId).keySet()) {
                     if (LoggerHelper.equalsMessageByTemplate(message, template)) {
                         return true;
                     }
@@ -281,10 +341,10 @@ public class LogListener implements BeforeTestExecutionCallback, AfterTestExecut
             return false;
         }
 
-        private boolean isExpectedMessageQuiet(String message, String threadId) {
-            if (message != null && expectedTemplates.containsKey(threadId)) {
-                for (String template : expectedTemplates.get(threadId).keySet()) {
-                    if (LoggerHelper.equalsMessageByTemplate(message, template) && expectedTemplates.get(threadId).get(template)) {
+        private boolean isExpectedMessageQuiet(String message, String ownerId) {
+            if (message != null && expectedTemplates.containsKey(ownerId)) {
+                for (String template : expectedTemplates.get(ownerId).keySet()) {
+                    if (LoggerHelper.equalsMessageByTemplate(message, template) && expectedTemplates.get(ownerId).get(template)) {
                         return true;
                     }
                 }
