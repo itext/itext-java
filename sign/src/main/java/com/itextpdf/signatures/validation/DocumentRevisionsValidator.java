@@ -272,6 +272,7 @@ public class DocumentRevisionsValidator {
             try {
                 RandomAccessFileOrArray raf = document.getReader().getSafeFile();
                 long fileLength = raf.length();
+                // Revisions are sorted in file order, so the last one ends at the last %%EOF.
                 long lastEofOffset = documentRevisions.get(documentRevisions.size() - 1).getEofOffset();
                 if (lastEofOffset < fileLength && hasNonWhitespaceBytesAfter(raf, lastEofOffset, fileLength)) {
                     report.addReportItem(
@@ -373,24 +374,88 @@ public class DocumentRevisionsValidator {
 
     private void mergeRevisionsInLinearizedDocument(PdfDocument document, List<DocumentRevision> documentRevisions) {
         if (documentRevisions.size() > 1) {
-            // We need to check if document is linearized in first revision
-            // We don't need to populate validation report in case of exceptions, it will happen later
-            createDocumentAndPerformOperation(documentRevisions.get(0), document, new ValidationReport(),
-                    firstRevisionDocument -> {
-                        if (isLinearizedPdf(firstRevisionDocument)) {
-                            Set<PdfIndirectReference> mergedModifiedReferences =
-                                    new HashSet<>(documentRevisions.get(0).getModifiedObjects());
-                            mergedModifiedReferences.addAll(documentRevisions.get(1).getModifiedObjects());
-                            DocumentRevision mergedRevision = new DocumentRevision(
-                                    documentRevisions.get(0).getEofOffset(),
-                                    mergedModifiedReferences);
-                            documentRevisions.add(0, mergedRevision);
-                            documentRevisions.remove(1);
-                            documentRevisions.remove(1);
-                        }
-                        return true;
-                    });
+            // Revisions are sorted in file order. For a linearized document the first page revision (with the
+            // Linearized dictionary) is the first entry and the main revision is the second one.
+            // The first page revision can't be opened as a standalone document, so the check is done against
+            // the objects it introduces.
+            DocumentRevision firstPageRevision = documentRevisions.get(0);
+            DocumentRevision mainRevision = documentRevisions.get(1);
+            if (isLinearizationIntroducedBy(document, firstPageRevision)
+                    && !isSignatureIntroducedBy(document, firstPageRevision)) {
+                Set<PdfIndirectReference> mergedModifiedReferences =
+                        new HashSet<>(firstPageRevision.getModifiedObjects());
+                mergedModifiedReferences.addAll(mainRevision.getModifiedObjects());
+                documentRevisions.set(0, new DocumentRevision(mainRevision.getEofOffset(), mergedModifiedReferences));
+                documentRevisions.remove(1);
+            }
         }
+    }
+
+    private static boolean isLinearizationIntroducedBy(PdfDocument document, DocumentRevision revision) {
+        for (PdfIndirectReference reference : revision.getModifiedObjects()) {
+            if (reference.getOffset() >= revision.getEofOffset()) {
+                continue;
+            }
+            PdfObject object = document.getPdfObject(reference.getObjNumber());
+            if (object instanceof PdfDictionary && ((PdfDictionary) object).containsKey(PdfName.Linearized)
+                    && isReferenceIntroducedBy(object.getIndirectReference(), revision)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSignatureIntroducedBy(PdfDocument document, DocumentRevision revision) {
+        SignatureUtil signatureUtil = new SignatureUtil(document);
+        for (String signatureName : signatureUtil.getSignatureNames()) {
+            PdfSignature signature = signatureUtil.getSignature(signatureName);
+            // A signature belongs to a revision if the bytes it signs end within that revision.
+            if (signature == null || isSignedWithin(signature, revision.getEofOffset())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isSignedWithin(PdfSignature signature, long eofOffset) {
+        PdfArray byteRange = signature.getByteRange();
+        // A malformed byte range is reported as signed within the revision,
+        // so that the revisions are not merged in broken cases.
+        if (byteRange == null || byteRange.size() != 4) {
+            return true;
+        }
+
+        long[] range = new long[4];
+        for (int i = 0; i < range.length; ++i) {
+            PdfNumber number = byteRange.getAsNumber(i);
+            if (number == null) {
+                return true;
+            }
+            range[i] = number.longValue();
+        }
+
+        return range[2] + range[3] <= eofOffset;
+    }
+
+    private static boolean isReferenceIntroducedBy(PdfIndirectReference reference, DocumentRevision revision) {
+        if (reference == null) {
+            return false;
+        }
+
+        // The xref of a linearized first page revision can list objects whose bytes are located after its EOF
+        // (the first page xref index can cover objects of the whole document), so the object also has to be
+        // located before the end of the revision.
+        for (PdfIndirectReference modifiedReference : revision.getModifiedObjects()) {
+            if (modifiedReference.getObjNumber() == reference.getObjNumber()
+                    && modifiedReference.getGenNumber() == reference.getGenNumber()
+                    && modifiedReference.getOffset() < revision.getEofOffset()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private boolean validateRevision(ValidationReport validationReport, ValidationContext context,
@@ -446,25 +511,6 @@ public class DocumentRevisionsValidator {
         WindowRandomAccessSource source = new WindowRandomAccessSource(
                 raf.createSourceView(), 0, revision.getEofOffset());
         return new RASInputStream(source);
-    }
-
-    private static boolean isLinearizedPdf(PdfDocument firstRevisionDocument) {
-        // The first revision (0 revision if linearized) must not contain any signatures, not linearized otherwise
-        if (!new SignatureUtil(firstRevisionDocument).getSignatureNames().isEmpty()) {
-            return false;
-        }
-
-        for (int i = 0; i < firstRevisionDocument.getNumberOfPdfObjects(); ++i) {
-            PdfObject object = firstRevisionDocument.getPdfObject(i);
-            if (object instanceof PdfDictionary) {
-                PdfDictionary dictionary = (PdfDictionary) object;
-                if (dictionary.containsKey(PdfName.Linearized)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private static boolean isStructTreeElement(PdfObject object) {
