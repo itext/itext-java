@@ -20,14 +20,13 @@
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package com.itextpdf.io.font.cmap;
+package com.itextpdf.kernel.font.cmap;
 
 import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor;
 import com.itextpdf.test.ExtendedITextTest;
-import com.itextpdf.test.LogLevelConstants;
 import com.itextpdf.test.annotations.LogMessage;
 import com.itextpdf.test.annotations.LogMessages;
 
@@ -40,7 +39,7 @@ import org.junit.jupiter.api.Test;
 @Tag("IntegrationTest")
 public class AbstractCMapIntegrationTest extends ExtendedITextTest {
     private static final String SOURCE_FOLDER =
-            "./src/test/resources/com/itextpdf/io/font/cmap/AbstractCMapIntegrationTest/";
+            "./src/test/resources/com/itextpdf/kernel/font/cmap/AbstractCMapIntegrationTest/";
 
     @Test
     @LogMessages(messages = @LogMessage(messageTemplate = IoLogMessageConstant.CMAP_RANGE_IS_TOO_LARGE))
