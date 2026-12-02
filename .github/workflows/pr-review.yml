@@ -10,14 +10,10 @@ on:
 
 jobs:
   review:
-    if: github.repository_owner == 'XodoDocs'
-    uses: pdf-tools/ai-code-reviewer/.github/workflows/claude-pr-review.yml@v1
+    uses: XodoDocs/itext-core-ai-review-automation/.github/workflows/claude-pr-review.yml@main
     permissions:
       contents: read
       pull-requests: write
       issues: write
-    with:
-      anthropic_base_url: ${{ vars.CODE_REVIEW_API_URL }}
-      additional_guidelines: .github/review-guidelines.md
     secrets:
-      ANTHROPIC_API_KEY: ${{ secrets.CODE_REVIEW_API_KEY }}
+      CODE_REVIEW_API_KEY: ${{ secrets.CODE_REVIEW_API_KEY }}
