@@ -591,6 +591,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                 });
         server.start();
 
+        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
                 .withRequestContent("Test payload".getBytes(StandardCharsets.UTF_8))
@@ -598,10 +599,11 @@ public class UrlUtilTest extends ExtendedITextTest {
                 .withRequestHeader("Cookie", "TestCookie=123;")
                 .withRequestHeader("Cookie2", "TestCookie=456;")
                 .withRequestHeader("Authorization", "Basic QWxhZGRpbj")
+                // Proxy-Authorization header is stripped by UrlHttpConnection, on some platforms
                 .withRequestHeader("Proxy-Authorization", "Basic QWxhZGRpbj")
                 .withRequestHeader("Referer", "https://itextpdf.com")
-                // origin is stripped by UtlHttpConnection
-                //.withRequestHeader("Origin", "https://itextpdf.com")
+                // origin is stripped by UrlHttpConnection
+                .withRequestHeader("Origin", "https://itextpdf.com")
                 .withRequestHeader("WWW-Authenticate", "Basic realm=\"Access to the staging site\"")
                 .withRequestHeader("Content-Encoding", "gzip")
                 .withRequestHeader("Content-Language", "en-US")
@@ -612,6 +614,9 @@ public class UrlUtilTest extends ExtendedITextTest {
         Assertions.assertEquals("POST", requests.get(0).getMethod());
         Assertions.assertArrayEquals(settings.getRequestContent(),  requests.get(0).getPayload());
         for (String key : settings.getRequestHeaders().keySet())  {
+            if (headersToIgnore.contains(key)) {
+                continue;
+            }
             String serverKey = TestResourceServer.normalize(key);
             Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
                     "Header " + key + " is missing in the redirected request");
@@ -637,6 +642,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                     TestResourceServer.createSimpleResponseHandler().accept(e, r);
                 });
         server.start();
+        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
 
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
@@ -645,10 +651,11 @@ public class UrlUtilTest extends ExtendedITextTest {
                 .withRequestHeader("Cookie", "TestCookie=123;")
                 .withRequestHeader("Cookie2", "TestCookie=456;")
                 .withRequestHeader("Authorization", "Basic QWxhZGRpbj")
+                // Proxy-Authorization header is stripped by UrlHttpConnection, on some platforms
                 .withRequestHeader("Proxy-Authorization", "Basic QWxhZGRpbj")
                 .withRequestHeader("Referer", "https://itextpdf.com")
                 // origin is stripped by UtlHttpConnection
-                //.withRequestHeader("Origin", "https://itextpdf.com")
+                .withRequestHeader("Origin", "https://itextpdf.com")
                 .withRequestHeader("WWW-Authenticate", "Basic realm=\"Access to the staging site\"")
                 .withRequestHeader("Content-Encoding", "gzip")
                 .withRequestHeader("Content-Language", "en-US")
@@ -659,6 +666,9 @@ public class UrlUtilTest extends ExtendedITextTest {
         Assertions.assertEquals("POST", requests.get(0).getMethod());
         Assertions.assertArrayEquals(settings.getRequestContent(),  requests.get(0).getPayload());
         for (String key : settings.getRequestHeaders().keySet())  {
+            if (headersToIgnore.contains(key)) {
+                continue;
+            }
             String serverKey = TestResourceServer.normalize(key);
             Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
                     "Header " + key + " is missing in the redirected request");
@@ -683,6 +693,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                     TestResourceServer.createSimpleResponseHandler().accept(e, r);
                 });
         server.start();
+        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
 
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
@@ -690,23 +701,27 @@ public class UrlUtilTest extends ExtendedITextTest {
                 .withRequestHeader("Cookie", "TestCookie=123;")
                 .withRequestHeader("Cookie2", "TestCookie=456;")
                 .withRequestHeader("Authorization", "Basic QWxhZGRpbj")
+                // Proxy-Authorization header is stripped by UrlHttpConnection, on some platforms
                 .withRequestHeader("Proxy-Authorization", "Basic QWxhZGRpbj")
                 .withRequestHeader("Referer", "https://itextpdf.com")
                 // origin is stripped by UtlHttpConnection
-                //.withRequestHeader("Origin", "https://itextpdf.com")
+                .withRequestHeader("Origin", "https://itextpdf.com")
                 .withRequestHeader("WWW-Authenticate", "Basic realm=\"Access to the staging site\"");
 
         UrlUtil.get(url, new RequestSettings(settings));
 
         for (String key : settings.getRequestHeaders().keySet())  {
-                String serverKey = TestResourceServer.normalize(key);
-                Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
-                        "Header " + key + " is missing in the redirected request");
-                Assertions.assertEquals(settings.getRequestHeaders().get(key),
-                        requests.get(0).getHeaders().get(serverKey).get(0),
-                        "Header " + key + " value is not preserved in the redirected request: "
-                                + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
-                                .get(serverKey).get(0));
+            if (headersToIgnore.contains(key)) {
+                    continue;
+            }
+            String serverKey = TestResourceServer.normalize(key);
+            Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
+                    "Header " + key + " is missing in the redirected request");
+            Assertions.assertEquals(settings.getRequestHeaders().get(key),
+                    requests.get(0).getHeaders().get(serverKey).get(0),
+                    "Header " + key + " value is not preserved in the redirected request: "
+                            + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
+                            .get(serverKey).get(0));
         }
     }
 
