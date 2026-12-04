@@ -145,7 +145,7 @@ class UriEncodeUtil {
                 }
                 i++;
             } else if ('#' == c) {
-                // we want only the first hash to be left without percent encoding because C# encodes this way
+                // Only the first '#' is kept as is, because it starts the fragment. Later '#' characters are encoded as %23.
                 if (firstHash) {
                     out.append((char) c);
                     firstHash = false;
@@ -162,31 +162,14 @@ class UriEncodeUtil {
                 // convert to external encoding before hex conversion
                 do {
                     charArrayWriter.write(c);
-                    /*
-                     * If this character represents the start of a Unicode
-                     * surrogate pair, then pass in two characters. It's not
-                     * clear what should be done if a bytes reserved in the
-                     * surrogate pairs range occurs outside of a legal
-                     * surrogate pair. For now, just treat it as if it were
-                     * any other character.
-                     */
+                    // If c is a high surrogate followed by a low surrogate, both characters
+                    // are appended so that the pair is encoded as one code point.
+                    // An unpaired surrogate is appended alone. String.GetBytes then encodes it as U+FFFD (EF BF BD)
+                    // on .NET, whereas Java substitutes '?', so the output differs from Java for malformed input.
                     if (c >= 0xD800 && c <= 0xDBFF) {
-                        /*
-                          System.out.println(Integer.toHexString(c)
-                          + " is high surrogate");
-                        */
                         if ((i + 1) < s.length()) {
                             int d = (int) s.charAt(i + 1);
-                            /*
-                              System.out.println("\tExamining "
-                              + Integer.toHexString(d));
-                            */
                             if (d >= 0xDC00 && d <= 0xDFFF) {
-                                /*
-                                  System.out.println("\t"
-                                  + Integer.toHexString(d)
-                                  + " is low surrogate");
-                                */
                                 charArrayWriter.write(d);
                                 i++;
                             }
