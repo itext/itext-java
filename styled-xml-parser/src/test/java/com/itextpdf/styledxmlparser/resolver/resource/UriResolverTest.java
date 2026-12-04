@@ -381,6 +381,92 @@ public class UriResolverTest extends ExtendedITextTest {
         Assertions.assertEquals(input, UriEncodeUtil.encode(input));
     }
 
+    @Test
+    public void resolveAbsoluteUriWithEmptyPathTest() throws MalformedURLException {
+        // In .NET System.Uri normalizes the empty path of http(s) URIs to "/", so for the links with the empty path
+        // .NET returns e.g. https://example.com/?id=123 instead of https://example.com?id=123
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com",
+                resolver.resolveAgainstBaseUri("https://example.com").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithEmptyPathAndQueryTest() throws MalformedURLException {
+        // In .NET System.Uri normalizes the empty path of http(s) URIs to "/", so for the links with the empty path
+        // .NET returns e.g. https://example.com/?id=123 instead of https://example.com?id=123
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com?id=123&ref=test",
+                resolver.resolveAgainstBaseUri("https://example.com?id=123&ref=test").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithEmptyPathAndFragmentTest() throws MalformedURLException {
+        // In .NET System.Uri normalizes the empty path of http(s) URIs to "/", so for the links with the empty path
+        // .NET returns e.g. https://example.com/?id=123 instead of https://example.com?id=123
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com#section",
+                resolver.resolveAgainstBaseUri("https://example.com#section").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithPortEmptyPathAndQueryTest() throws MalformedURLException {
+        // In .NET System.Uri normalizes the empty path of http(s) URIs to "/", so for the links with the empty path
+        // .NET returns e.g. https://example.com/?id=123 instead of https://example.com?id=123
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com:8080?id=123",
+                resolver.resolveAgainstBaseUri("https://example.com:8080?id=123").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithRootPathAndQueryTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com/?id=123",
+                resolver.resolveAgainstBaseUri("https://example.com/?id=123").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithPathAndQueryTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com/page?id=123",
+                resolver.resolveAgainstBaseUri("https://example.com/page?id=123").toExternalForm());
+    }
+
+    @Test
+    public void resolveRelativeUriWithQueryOnlyTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://base.com/folder/?id=123",
+                resolver.resolveAgainstBaseUri("?id=123").toExternalForm());
+    }
+
+    @Test
+    public void resolveRelativeUriAgainstBaseWithEmptyPathTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com");
+        Assertions.assertEquals("https://base.com/page?id=123",
+                resolver.resolveAgainstBaseUri("page?id=123").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithEncodedQueryTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com/search?q=a%20b",
+                resolver.resolveAgainstBaseUri("https://example.com/search?q=a%20b").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithSpaceInQueryTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        Assertions.assertEquals("https://example.com/search?q=a%20b",
+                resolver.resolveAgainstBaseUri("https://example.com/search?q=a b").toExternalForm());
+    }
+
+    @Test
+    public void resolveAbsoluteUriWithSurrogatePairTest() throws MalformedURLException {
+        UriResolver resolver = new UriResolver("https://base.com/folder/");
+        // U+1F310 GLOBE WITH MERIDIANS, encoded in UTF-16 as the surrogate pair D83C DF10
+        Assertions.assertEquals("https://example.com/%F0%9F%8C%90.svg",
+                resolver.resolveAgainstBaseUri("https://example.com/🌐.svg").toExternalForm());
+    }
+
     private void testPaths(UriResolver resolver, String path) throws MalformedURLException {
         Assertions.assertEquals(path + "test/folder/index.html", resolver.getBaseUri());
         Assertions.assertEquals(path + "test/folder/innerTest", resolver.resolveAgainstBaseUri("innerTest").toExternalForm());
