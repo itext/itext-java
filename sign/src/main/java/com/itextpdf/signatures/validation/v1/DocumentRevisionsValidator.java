@@ -893,6 +893,39 @@ public class DocumentRevisionsValidator {
 
     private boolean compareStructTreeElementKids(PdfDictionary previousStructElement,
             PdfDictionary currentStructElement, ValidationReport report) {
+        return compareStructTreeElementKids(previousStructElement, currentStructElement, report,
+                new HashSet<>(), new HashSet<>());
+    }
+
+    private boolean compareStructTreeElementKids(PdfDictionary previousStructElement,
+            PdfDictionary currentStructElement, ValidationReport report,
+            Set<PdfDictionary> previousStructElementsInComparison,
+            Set<PdfDictionary> currentStructElementsInComparison) {
+        if (previousStructElementsInComparison.contains(previousStructElement) ||
+                currentStructElementsInComparison.contains(currentStructElement)) {
+            // Structure element is its own descendant. It is already being compared,
+            // the result is going to be calculated there.
+            return true;
+        }
+        if (previousStructElement != DUMMY_STRUCT_TREE_ELEMENT) {
+            previousStructElementsInComparison.add(previousStructElement);
+        }
+        if (currentStructElement != DUMMY_STRUCT_TREE_ELEMENT) {
+            currentStructElementsInComparison.add(currentStructElement);
+        }
+        try {
+            return compareStructTreeElementKidsNotInComparison(previousStructElement, currentStructElement, report,
+                    previousStructElementsInComparison, currentStructElementsInComparison);
+        } finally {
+            previousStructElementsInComparison.remove(previousStructElement);
+            currentStructElementsInComparison.remove(currentStructElement);
+        }
+    }
+
+    private boolean compareStructTreeElementKidsNotInComparison(PdfDictionary previousStructElement,
+            PdfDictionary currentStructElement, ValidationReport report,
+            Set<PdfDictionary> previousStructElementsInComparison,
+            Set<PdfDictionary> currentStructElementsInComparison) {
         PdfArray previousKids;
         if (previousStructElement.get(PdfName.K) instanceof PdfArray) {
             previousKids = previousStructElement.getAsArray(PdfName.K);
@@ -927,7 +960,8 @@ public class DocumentRevisionsValidator {
             }
             if (isStructTreeElement(previousKid) && isStructTreeElement(currentKid)) {
                 boolean kidsComparisonResult =
-                        compareStructTreeElementKids((PdfDictionary) previousKid, (PdfDictionary) currentKid, report);
+                        compareStructTreeElementKids((PdfDictionary) previousKid, (PdfDictionary) currentKid, report,
+                                previousStructElementsInComparison, currentStructElementsInComparison);
                 if (removedTaggedObjects.contains(previousKid)) {
                     i++;
                     continue;
@@ -947,14 +981,16 @@ public class DocumentRevisionsValidator {
                     return false;
                 }
             } else if (isStructTreeElement(previousKid)) {
-                compareStructTreeElementKids((PdfDictionary) previousKid, DUMMY_STRUCT_TREE_ELEMENT, report);
+                compareStructTreeElementKids((PdfDictionary) previousKid, DUMMY_STRUCT_TREE_ELEMENT, report,
+                        previousStructElementsInComparison, currentStructElementsInComparison);
                 if (removedTaggedObjects.contains(previousKid)) {
                     i++;
                     continue;
                 }
                 return false;
             } else {
-                compareStructTreeElementKids(DUMMY_STRUCT_TREE_ELEMENT, (PdfDictionary) currentKid, report);
+                compareStructTreeElementKids(DUMMY_STRUCT_TREE_ELEMENT, (PdfDictionary) currentKid, report,
+                        previousStructElementsInComparison, currentStructElementsInComparison);
                 if (addedTaggedObjects.contains(currentKid)) {
                     j++;
                     continue;
@@ -2122,6 +2158,11 @@ public class DocumentRevisionsValidator {
             Set<PdfIndirectReference> allowedReferences) {
         for (PdfObject kid : structTreeRootKids) {
             if (kid != null) {
+                if (kid.getIndirectReference() != null && allowedReferences.stream().anyMatch(
+                        reference -> isSameReference(reference, kid.getIndirectReference()))) {
+                    // Required to not end up in an infinite loop.
+                    continue;
+                }
                 allowedReferences.add(kid.getIndirectReference());
                 if (isStructTreeElement(kid)) {
                     PdfDictionary structTreeElementCopy = new PdfDictionary((PdfDictionary) kid);
