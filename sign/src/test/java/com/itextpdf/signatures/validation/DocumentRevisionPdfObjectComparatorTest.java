@@ -25,6 +25,7 @@ package com.itextpdf.signatures.validation;
 import com.itextpdf.commons.datastructures.Tuple2;
 import com.itextpdf.kernel.pdf.PdfName;
 import com.itextpdf.kernel.pdf.PdfStream;
+import com.itextpdf.signatures.validation.DocumentRevisionPdfObjectComparator.UsuallyModifiedObjects;
 import com.itextpdf.test.ExtendedITextTest;
 
 import java.util.HashSet;
@@ -34,8 +35,6 @@ import org.junit.jupiter.api.Test;
 
 @Tag("UnitTest")
 public class DocumentRevisionPdfObjectComparatorTest extends ExtendedITextTest {
-
-
     @Test
     public void testUnsupportedDecodingTypeDoesNotThrowException() {
         PdfStream stream1 = new PdfStream();
@@ -48,7 +47,8 @@ public class DocumentRevisionPdfObjectComparatorTest extends ExtendedITextTest {
 
         Assertions.assertDoesNotThrow(() -> {
             DocumentRevisionPdfObjectComparator.comparePdfObjects(stream1, stream2,
-                    new Tuple2<>(new HashSet<>(), new HashSet<>()));
+                    new UsuallyModifiedObjects(new Tuple2<>(new HashSet<>(), new HashSet<>()),
+                            new Tuple2<>(new HashSet<>(), new HashSet<>())));
         });
     }
 

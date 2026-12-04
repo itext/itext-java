@@ -49,6 +49,7 @@ import com.itextpdf.kernel.pdf.PdfString;
 import com.itextpdf.signatures.AccessPermissions;
 import com.itextpdf.signatures.PdfSignature;
 import com.itextpdf.signatures.SignatureUtil;
+import com.itextpdf.signatures.validation.DocumentRevisionPdfObjectComparator.UsuallyModifiedObjects;
 import com.itextpdf.signatures.validation.context.ValidationContext;
 import com.itextpdf.signatures.validation.context.ValidatorContext;
 import com.itextpdf.signatures.validation.report.ReportItem;
@@ -69,9 +70,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import static com.itextpdf.signatures.validation.DocumentRevisionPdfObjectComparator.comparePdfObjects;
-import static com.itextpdf.signatures.validation.DocumentRevisionPdfObjectComparator.isMaxGenerationObject;
-import static com.itextpdf.signatures.validation.DocumentRevisionPdfObjectComparator.isSameReference;
 
 /**
  * Validator, which is responsible for document revisions validation according to doc-MDP and field-MDP rules.
@@ -174,8 +172,7 @@ public class DocumentRevisionsValidator {
     private Set<PdfDictionary> newlyAddedFields;
     private Set<PdfDictionary> removedTaggedObjects;
     private Set<PdfDictionary> addedTaggedObjects;
-    private Tuple2<Set<PdfIndirectReference>, Set<PdfIndirectReference>> usuallyModifiedObjects;
-    private Tuple2<Set<PdfIndirectReference>, Set<PdfIndirectReference>> usuallyModifiedPageTreeObjects;
+    private UsuallyModifiedObjects usuallyModifiedObjects;
 
     /**
      * Creates new instance of {@link DocumentRevisionsValidator}.
@@ -461,11 +458,11 @@ public class DocumentRevisionsValidator {
 
     private boolean validateRevision(ValidationReport validationReport, ValidationContext context,
             PdfDocument documentWithoutRevision, PdfDocument documentWithRevision, DocumentRevision currentRevision) {
-        usuallyModifiedObjects = new Tuple2<>(createUsuallyModifiedObjectsSet(documentWithoutRevision, true),
-                createUsuallyModifiedObjectsSet(documentWithRevision, true));
-        usuallyModifiedPageTreeObjects = new Tuple2<>(
-                createUsuallyModifiedObjectsSet(documentWithoutRevision, false),
-                createUsuallyModifiedObjectsSet(documentWithRevision, false));
+        usuallyModifiedObjects = new UsuallyModifiedObjects(
+                new Tuple2<>(createUsuallyModifiedObjectsSet(documentWithoutRevision),
+                        createUsuallyModifiedObjectsSet(documentWithRevision)),
+                new Tuple2<>(createStructTreeElementsSet(documentWithoutRevision),
+                        createStructTreeElementsSet(documentWithRevision)));
         if (!compareCatalogs(documentWithoutRevision, documentWithRevision, validationReport, context)) {
             return false;
         }
@@ -484,7 +481,7 @@ public class DocumentRevisionsValidator {
                 // since it is not possible to introduce new reference and remove it at the same revision.
                 boolean referenceWasInPrevDocument =
                         documentWithoutRevision.getPdfObject(indirectReference.getObjNumber()) != null;
-                if (!isMaxGenerationObject(indirectReference) &&
+                if (!DocumentRevisionPdfObjectComparator.isMaxGenerationObject(indirectReference) &&
                         referenceWasInPrevDocument && !referenceAllowedToBeRemoved) {
                     validationReport.addReportItem(new ReportItem(DOC_MDP_CHECK, MessageFormatUtil.format(
                             OBJECT_REMOVED, indirectReference.getObjNumber()), unexpectedXrefChangesStatus));
@@ -793,7 +790,8 @@ public class DocumentRevisionsValidator {
         removedTaggedObjects = new HashSet<>();
         addedTaggedObjects = new HashSet<>();
 
-        if (!comparePdfObjects(previousCatalogCopy, currentCatalogCopy, usuallyModifiedObjects)) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousCatalogCopy, currentCatalogCopy, usuallyModifiedObjects)) {
             report.addReportItem(new ReportItem(DOC_MDP_CHECK, NOT_ALLOWED_CATALOG_CHANGES, ReportItemStatus.INVALID));
             return false;
         }
@@ -855,7 +853,8 @@ public class DocumentRevisionsValidator {
             }
         }
         if (!(previousStructTreeRoot instanceof PdfDictionary)) {
-            if (comparePdfObjects(previousStructTreeRoot, currentStructTreeRoot, usuallyModifiedObjects)) {
+            if (DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                    previousStructTreeRoot, currentStructTreeRoot, usuallyModifiedObjects)) {
                 return true;
             } else {
                 report.addReportItem(
@@ -877,7 +876,8 @@ public class DocumentRevisionsValidator {
         previousStructTreeRootDict.remove(PdfName.K);
         currentStructTreeRootDict.remove(PdfName.K);
         // Everything else is expected to remain unmodified and compared directly.
-        if (!comparePdfObjects(previousStructTreeRootDict, currentStructTreeRootDict, usuallyModifiedObjects)) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousStructTreeRootDict, currentStructTreeRootDict, usuallyModifiedObjects)) {
             report.addReportItem(new ReportItem(DOC_MDP_CHECK, STRUCT_TREE_ROOT_MODIFIED, ReportItemStatus.INVALID));
             return false;
         }
@@ -892,6 +892,39 @@ public class DocumentRevisionsValidator {
 
     private boolean compareStructTreeElementKids(PdfDictionary previousStructElement,
             PdfDictionary currentStructElement, ValidationReport report) {
+        return compareStructTreeElementKids(previousStructElement, currentStructElement, report,
+                new HashSet<>(), new HashSet<>());
+    }
+
+    private boolean compareStructTreeElementKids(PdfDictionary previousStructElement,
+            PdfDictionary currentStructElement, ValidationReport report,
+            Set<PdfDictionary> previousStructElementsInComparison,
+            Set<PdfDictionary> currentStructElementsInComparison) {
+        if (previousStructElementsInComparison.contains(previousStructElement) ||
+                currentStructElementsInComparison.contains(currentStructElement)) {
+            // Structure element is its own descendant. It is already being compared,
+            // the result is going to be calculated there.
+            return true;
+        }
+        if (previousStructElement != DUMMY_STRUCT_TREE_ELEMENT) {
+            previousStructElementsInComparison.add(previousStructElement);
+        }
+        if (currentStructElement != DUMMY_STRUCT_TREE_ELEMENT) {
+            currentStructElementsInComparison.add(currentStructElement);
+        }
+        try {
+            return compareStructTreeElementKidsNotInComparison(previousStructElement, currentStructElement, report,
+                    previousStructElementsInComparison, currentStructElementsInComparison);
+        } finally {
+            previousStructElementsInComparison.remove(previousStructElement);
+            currentStructElementsInComparison.remove(currentStructElement);
+        }
+    }
+
+    private boolean compareStructTreeElementKidsNotInComparison(PdfDictionary previousStructElement,
+            PdfDictionary currentStructElement, ValidationReport report,
+            Set<PdfDictionary> previousStructElementsInComparison,
+            Set<PdfDictionary> currentStructElementsInComparison) {
         PdfArray previousKids;
         if (previousStructElement.get(PdfName.K) instanceof PdfArray) {
             previousKids = previousStructElement.getAsArray(PdfName.K);
@@ -926,7 +959,8 @@ public class DocumentRevisionsValidator {
             }
             if (isStructTreeElement(previousKid) && isStructTreeElement(currentKid)) {
                 boolean kidsComparisonResult =
-                        compareStructTreeElementKids((PdfDictionary) previousKid, (PdfDictionary) currentKid, report);
+                        compareStructTreeElementKids((PdfDictionary) previousKid, (PdfDictionary) currentKid, report,
+                                previousStructElementsInComparison, currentStructElementsInComparison);
                 if (removedTaggedObjects.contains(previousKid)) {
                     i++;
                     continue;
@@ -946,14 +980,16 @@ public class DocumentRevisionsValidator {
                     return false;
                 }
             } else if (isStructTreeElement(previousKid)) {
-                compareStructTreeElementKids((PdfDictionary) previousKid, DUMMY_STRUCT_TREE_ELEMENT, report);
+                compareStructTreeElementKids((PdfDictionary) previousKid, DUMMY_STRUCT_TREE_ELEMENT, report,
+                        previousStructElementsInComparison, currentStructElementsInComparison);
                 if (removedTaggedObjects.contains(previousKid)) {
                     i++;
                     continue;
                 }
                 return false;
             } else {
-                compareStructTreeElementKids(DUMMY_STRUCT_TREE_ELEMENT, (PdfDictionary) currentKid, report);
+                compareStructTreeElementKids(DUMMY_STRUCT_TREE_ELEMENT, (PdfDictionary) currentKid, report,
+                        previousStructElementsInComparison, currentStructElementsInComparison);
                 if (addedTaggedObjects.contains(currentKid)) {
                     j++;
                     continue;
@@ -972,7 +1008,7 @@ public class DocumentRevisionsValidator {
         return true;
     }
 
-    private boolean compareStructTreeElements(PdfDictionary previousStructElement, PdfDictionary currentStructElement,
+    boolean compareStructTreeElements(PdfDictionary previousStructElement, PdfDictionary currentStructElement,
             ValidationReport report) {
         PdfDictionary previousStructElementCopy = new PdfDictionary(previousStructElement);
         previousStructElementCopy.remove(PdfName.K);
@@ -984,16 +1020,20 @@ public class DocumentRevisionsValidator {
         currentStructElementCopy.remove(PdfName.P);
         currentStructElementCopy.remove(PdfName.Ref);
         currentStructElementCopy.remove(PdfName.Pg);
-        if (!comparePdfObjects(previousStructElementCopy, currentStructElementCopy, usuallyModifiedObjects)) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousStructElementCopy, currentStructElementCopy, usuallyModifiedObjects)) {
             report.addReportItem(new ReportItem(DOC_MDP_CHECK, STRUCT_TREE_ELEMENT_MODIFIED, ReportItemStatus.INVALID));
             return false;
         }
-        return compareIndirectReferencesObjNums(previousStructElement.get(PdfName.P),
-                currentStructElement.get(PdfName.P), report, "Struct tree element parent entry") &&
-                compareIndirectReferencesObjNums(previousStructElement.get(PdfName.Ref),
-                        currentStructElement.get(PdfName.Ref), report, "Struct tree element ref entry") &&
-                compareIndirectReferencesObjNums(previousStructElement.get(PdfName.Pg),
-                        currentStructElement.get(PdfName.Pg), report, "Struct tree element page entry");
+        return DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                previousStructElement.get(PdfName.P), currentStructElement.get(PdfName.P), report,
+                "Struct tree element parent entry") &&
+                DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                        previousStructElement.get(PdfName.Ref), currentStructElement.get(PdfName.Ref), report,
+                        "Struct tree element ref entry") &&
+                DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                        previousStructElement.get(PdfName.Pg), currentStructElement.get(PdfName.Pg), report,
+                        "Struct tree element page entry");
     }
 
     private boolean compareStructTreeContents(PdfObject previousStructTreeContent, PdfObject currentStructTreeContent,
@@ -1007,25 +1047,28 @@ public class DocumentRevisionsValidator {
             PdfDictionary currentContentDictionaryCopy = new PdfDictionary(currentContentDictionary);
             currentContentDictionaryCopy.remove(PdfName.Pg);
             currentContentDictionaryCopy.remove(PdfName.Obj);
-            if (!comparePdfObjects(previousContentDictionaryCopy, currentContentDictionaryCopy,
-                    usuallyModifiedObjects)) {
+            if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                    previousContentDictionaryCopy, currentContentDictionaryCopy, usuallyModifiedObjects)) {
                 report.addReportItem(new ReportItem(
                         DOC_MDP_CHECK, STRUCT_TREE_CONTENT_MODIFIED, ReportItemStatus.INVALID));
                 return false;
             }
-            return compareIndirectReferencesObjNums(previousContentDictionary.get(PdfName.Pg),
-                    currentContentDictionary.get(PdfName.Pg), report, "Object reference dictionary page entry")
-                    && compareIndirectReferencesObjNums(previousContentDictionary.get(PdfName.Obj),
-                    currentContentDictionary.get(PdfName.Obj), report, "Object reference dictionary obj entry");
+            return DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                    previousContentDictionary.get(PdfName.Pg), currentContentDictionary.get(PdfName.Pg), report,
+                    "Object reference dictionary page entry") &&
+                    DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                            previousContentDictionary.get(PdfName.Obj), currentContentDictionary.get(PdfName.Obj),
+                            report, "Object reference dictionary obj entry");
         } else {
-            return comparePdfObjects(previousStructTreeContent, currentStructTreeContent, usuallyModifiedObjects);
+            return DocumentRevisionPdfObjectComparator.comparePdfObjects(previousStructTreeContent,
+                    currentStructTreeContent, usuallyModifiedObjects);
         }
     }
 
     private boolean compareExtensions(PdfObject previousExtensions, PdfObject currentExtensions,
             ValidationReport report) {
-        if (previousExtensions == null ||
-                comparePdfObjects(previousExtensions, currentExtensions, usuallyModifiedObjects)) {
+        if (previousExtensions == null || DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousExtensions, currentExtensions, usuallyModifiedObjects)) {
             return true;
         }
         if (currentExtensions == null) {
@@ -1053,7 +1096,8 @@ public class DocumentRevisionsValidator {
                 previousExtensionCopy.remove(PdfName.ExtensionLevel);
                 previousExtensionCopy.remove(PdfName.BaseVersion);
                 // Apart from extension level and base version dictionaries are expected to be equal.
-                if (!comparePdfObjects(previousExtensionCopy, currentExtensionCopy, usuallyModifiedObjects)) {
+                if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                        previousExtensionCopy, currentExtensionCopy, usuallyModifiedObjects)) {
                     report.addReportItem(new ReportItem(DOC_MDP_CHECK, MessageFormatUtil.format(
                             DEVELOPER_EXTENSION_REMOVED, previousExtension.getKey()), ReportItemStatus.INVALID));
                     result = false;
@@ -1093,7 +1137,8 @@ public class DocumentRevisionsValidator {
     }
 
     private boolean comparePermissions(PdfObject previousPerms, PdfObject currentPerms, ValidationReport report) {
-        if (previousPerms == null || comparePdfObjects(previousPerms, currentPerms, usuallyModifiedObjects)) {
+        if (previousPerms == null || DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousPerms, currentPerms, usuallyModifiedObjects)) {
             return true;
         }
         if (currentPerms == null) {
@@ -1182,7 +1227,8 @@ public class DocumentRevisionsValidator {
         currentFieldCopy.remove(PdfName.P);
         currentFieldCopy.remove(PdfName.Parent);
         currentFieldCopy.remove(PdfName.V);
-        if (!comparePdfObjects(previousFieldCopy, currentFieldCopy, usuallyModifiedObjects)) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousFieldCopy, currentFieldCopy, usuallyModifiedObjects)) {
             report.addReportItem(new ReportItem(FIELD_MDP_CHECK, MessageFormatUtil.format(
                     LOCKED_FIELD_MODIFIED, fieldName), ReportItemStatus.INVALID));
             return false;
@@ -1197,7 +1243,7 @@ public class DocumentRevisionsValidator {
                 return false;
             }
         } else {
-            if (!comparePdfObjects(prevValue, currValue, usuallyModifiedObjects)) {
+            if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(prevValue, currValue, usuallyModifiedObjects)) {
                 report.addReportItem(new ReportItem(FIELD_MDP_CHECK, MessageFormatUtil.format(
                         LOCKED_FIELD_MODIFIED, fieldName), ReportItemStatus.INVALID));
                 return false;
@@ -1214,17 +1260,19 @@ public class DocumentRevisionsValidator {
 
             PdfObject prevInherited = getEffectiveFieldProperty(previousField, inheritedKey);
             PdfObject currInherited = getEffectiveFieldProperty(currentField, inheritedKey);
-            if (!comparePdfObjects(prevInherited, currInherited, usuallyModifiedObjects)) {
+            if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                    prevInherited, currInherited, usuallyModifiedObjects)) {
                 report.addReportItem(new ReportItem(FIELD_MDP_CHECK, MessageFormatUtil.format(
                         LOCKED_FIELD_MODIFIED, fieldName), ReportItemStatus.INVALID));
                 return false;
             }
         }
 
-        if (!compareIndirectReferencesObjNums(previousField.get(PdfName.P), currentField.get(PdfName.P), report,
-                "Page object with which field annotation is associated") ||
-                !compareIndirectReferencesObjNums(previousField.get(PdfName.Parent), currentField.get(PdfName.Parent),
-                        report, "Form field parent")) {
+        if (!DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(previousField.get(PdfName.P),
+                currentField.get(PdfName.P), report, "Page object with which field annotation is associated") ||
+                !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                        previousField.get(PdfName.Parent), currentField.get(PdfName.Parent), report,
+                        "Form field parent")) {
             report.addReportItem(new ReportItem(FIELD_MDP_CHECK, MessageFormatUtil.format(
                     LOCKED_FIELD_MODIFIED, fieldName), ReportItemStatus.INVALID));
             return false;
@@ -1300,7 +1348,8 @@ public class DocumentRevisionsValidator {
         PdfArray prevFields = prevAcroForm.getAsArray(PdfName.Fields);
         PdfArray currFields = currAcroForm.getAsArray(PdfName.Fields);
 
-        if (!comparePdfObjects(previousAcroFormCopy, currentAcroFormCopy, usuallyModifiedObjects) ||
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousAcroFormCopy, currentAcroFormCopy, usuallyModifiedObjects) ||
                 (prevFields.size() > currFields.size()) ||
                 !compareFormFields(prevFields, currFields, report)) {
             report.addReportItem(new ReportItem(DOC_MDP_CHECK, NOT_ALLOWED_ACROFORM_CHANGES, ReportItemStatus.INVALID));
@@ -1344,11 +1393,14 @@ public class DocumentRevisionsValidator {
             final boolean allowAPModification = allowAppearanceModification(previousField, currentField);
             PdfDictionary prevFormDict = copyFieldDictionary(previousField, allowAPModification);
             PdfDictionary currFormDict = copyFieldDictionary(currentField, allowAPModification);
-            if (comparePdfObjects(prevFormDict, currFormDict, usuallyModifiedObjects) &&
-                    compareIndirectReferencesObjNums(prevFormDict.get(PdfName.Parent), currFormDict.get(PdfName.Parent),
-                            new ValidationReport(), "Form field parent") &&
-                    compareIndirectReferencesObjNums(prevFormDict.get(PdfName.P), currFormDict.get(PdfName.P),
-                            new ValidationReport(), "Page object with which field annotation is associated")) {
+            if (DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                    prevFormDict, currFormDict, usuallyModifiedObjects) &&
+                    DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                            prevFormDict.get(PdfName.Parent), currFormDict.get(PdfName.Parent), new ValidationReport(),
+                            "Form field parent") &&
+                    DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                            prevFormDict.get(PdfName.P), currFormDict.get(PdfName.P), new ValidationReport(),
+                            "Page object with which field annotation is associated")) {
                 return currentField;
             }
         }
@@ -1387,8 +1439,8 @@ public class DocumentRevisionsValidator {
                         SIGNATURE_MODIFIED, fieldName == null ? "" : fieldName.getValue()), ReportItemStatus.INVALID));
                 return false;
             }
-        } else if (getAccessPermissions() == AccessPermissions.NO_CHANGES_PERMITTED
-                && !comparePdfObjects(prevValue, currValue, usuallyModifiedObjects)) {
+        } else if (getAccessPermissions() == AccessPermissions.NO_CHANGES_PERMITTED &&
+                !DocumentRevisionPdfObjectComparator.comparePdfObjects(prevValue, currValue, usuallyModifiedObjects)) {
             return false;
         }
 
@@ -1410,7 +1462,8 @@ public class DocumentRevisionsValidator {
         PdfDictionary previousSigDictCopy = new PdfDictionary((PdfDictionary) prevSigDict);
         previousSigDictCopy.remove(PdfName.Reference);
         // Apart from the reference, dictionaries are expected to be equal.
-        if (!comparePdfObjects(previousSigDictCopy, currentSigDictCopy, usuallyModifiedObjects)) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousSigDictCopy, currentSigDictCopy, usuallyModifiedObjects)) {
             return false;
         }
         PdfArray previousReference = ((PdfDictionary) prevSigDict).getAsArray(PdfName.Reference);
@@ -1421,7 +1474,8 @@ public class DocumentRevisionsValidator {
     private boolean compareSignatureReferenceDictionaries(PdfArray previousReferences, PdfArray currentReferences,
             ValidationReport report) {
         if (previousReferences == null ||
-                comparePdfObjects(previousReferences, currentReferences, usuallyModifiedObjects)) {
+                DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                        previousReferences, currentReferences, usuallyModifiedObjects)) {
             return true;
         }
         if (currentReferences == null || previousReferences.size() != currentReferences.size()) {
@@ -1435,8 +1489,10 @@ public class DocumentRevisionsValidator {
                 previousReferenceCopy.remove(PdfName.Data);
                 // Apart from the data, dictionaries are expected to be equal. Data is an indirect reference
                 // to the object in the document upon which the object modification analysis should be performed.
-                if (!comparePdfObjects(previousReferenceCopy, currentReferenceCopy, usuallyModifiedObjects) ||
-                        !compareIndirectReferencesObjNums(previousReferences.getAsDictionary(i).get(PdfName.Data),
+                if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                        previousReferenceCopy, currentReferenceCopy, usuallyModifiedObjects) ||
+                        !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                                previousReferences.getAsDictionary(i).get(PdfName.Data),
                                 currentReferences.getAsDictionary(i).get(PdfName.Data), report,
                                 "Data entry in the signature reference dictionary")) {
                     report.addReportItem(new ReportItem(DOC_MDP_CHECK, REFERENCE_REMOVED, ReportItemStatus.INVALID));
@@ -1465,11 +1521,11 @@ public class DocumentRevisionsValidator {
             removeAppearanceRelatedProperties(prevAnnot, allowAPModification);
             PdfDictionary currAnnot = new PdfDictionary(currAnnots.get(i));
             removeAppearanceRelatedProperties(currAnnot, allowAPModification);
-            if (!comparePdfObjects(prevAnnot, currAnnot, usuallyModifiedObjects) ||
-                    !compareIndirectReferencesObjNums(
+            if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(prevAnnot, currAnnot, usuallyModifiedObjects) ||
+                    !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
                             prevAnnots.get(i).get(PdfName.P), currAnnots.get(i).get(PdfName.P), report,
                             "Page object with which annotation is associated") ||
-                    !compareIndirectReferencesObjNums(
+                    !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
                             prevAnnots.get(i).get(PdfName.Parent), currAnnots.get(i).get(PdfName.Parent), report,
                             "Annotation parent")) {
                 report.addReportItem(new ReportItem(DOC_MDP_CHECK, ANNOTATIONS_MODIFIED, ReportItemStatus.INVALID));
@@ -1542,11 +1598,10 @@ public class DocumentRevisionsValidator {
         PdfDictionary currentPagesCopy = new PdfDictionary(currPages);
         currentPagesCopy.remove(PdfName.Kids);
         currentPagesCopy.remove(PdfName.Parent);
-        // Structure elements are compared separately and may be removed and re-added, so page tree entries
-        // referring to them (e.g. resources shared with a structure element) are compared by value here.
-        if (!comparePdfObjects(previousPagesCopy, currentPagesCopy, usuallyModifiedPageTreeObjects) ||
-                !compareIndirectReferencesObjNums(prevPages.get(PdfName.Parent), currPages.get(PdfName.Parent), report,
-                        "Page tree node parent")) {
+        if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                previousPagesCopy, currentPagesCopy, usuallyModifiedObjects) ||
+                !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(prevPages.get(PdfName.Parent),
+                        currPages.get(PdfName.Parent), report, "Page tree node parent")) {
             report.addReportItem(new ReportItem(DOC_MDP_CHECK, PAGES_MODIFIED, ReportItemStatus.INVALID));
             return false;
         }
@@ -1577,9 +1632,11 @@ public class DocumentRevisionsValidator {
                 currentPageCopy.remove(PdfName.Parent);
                 currentPageCopy.remove(PdfName.StructParents);
                 currentPageCopy.remove(PdfName.Tabs);
-                if (!comparePdfObjects(previousPageCopy, currentPageCopy, usuallyModifiedPageTreeObjects) ||
-                        !compareIndirectReferencesObjNums(previousKid.get(PdfName.Parent),
-                                currentKid.get(PdfName.Parent), report, "Page parent")) {
+                if (!DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                        previousPageCopy, currentPageCopy, usuallyModifiedObjects) ||
+                        !DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                                previousKid.get(PdfName.Parent), currentKid.get(PdfName.Parent), report,
+                                "Page parent")) {
                     report.addReportItem(new ReportItem(DOC_MDP_CHECK, PAGE_MODIFIED, ReportItemStatus.INVALID));
                     return false;
                 }
@@ -1673,34 +1730,15 @@ public class DocumentRevisionsValidator {
                 currAnnotCopy.remove(PdfName.V);
             }
         }
-        return comparePdfObjects(prevAnnotCopy, currAnnotCopy, usuallyModifiedObjects) &&
-                compareIndirectReferencesObjNums(prevAnnot.get(PdfName.P), currAnnot.get(PdfName.P), report,
-                        "Page object with which annotation is associated") &&
-                compareIndirectReferencesObjNums(prevAnnot.get(PdfName.Parent), currAnnot.get(PdfName.Parent), report,
-                        "Annotation parent");
+        return DocumentRevisionPdfObjectComparator.comparePdfObjects(
+                prevAnnotCopy, currAnnotCopy, usuallyModifiedObjects) &&
+                DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(prevAnnot.get(PdfName.P),
+                        currAnnot.get(PdfName.P), report, "Page object with which annotation is associated") &&
+                DocumentRevisionPdfObjectComparator.compareIndirectReferencesObjNums(
+                        prevAnnot.get(PdfName.Parent), currAnnot.get(PdfName.Parent), report, "Annotation parent");
     }
 
     // Compare catalogs util methods section:
-
-    private boolean compareIndirectReferencesObjNums(PdfObject prevObj, PdfObject currObj, ValidationReport report,
-            String type) {
-        if (prevObj == null ^ currObj == null) {
-            return false;
-        }
-        if (prevObj == null) {
-            return true;
-        }
-        PdfIndirectReference prevObjRef = prevObj.getIndirectReference();
-        PdfIndirectReference currObjRef = currObj.getIndirectReference();
-        if (prevObjRef == null || currObjRef == null) {
-            if (report != null) {
-                report.addReportItem(new ReportItem(DOC_MDP_CHECK, MessageFormatUtil.format(DIRECT_OBJECT, type),
-                        ReportItemStatus.INVALID));
-            }
-            return false;
-        }
-        return isSameReference(prevObjRef, currObjRef);
-    }
 
     /**
      * DocMDP level <=2 allows adding new fields in the following cases:
@@ -1838,8 +1876,40 @@ public class DocumentRevisionsValidator {
     //
     //
 
-    private Set<PdfIndirectReference> createUsuallyModifiedObjectsSet(PdfDocument document,
-            boolean includeStructTree) {
+    private static Set<PdfIndirectReference> createStructTreeElementsSet(PdfDocument document) {
+        Set<PdfIndirectReference> structTreeElementsSet = new HashSet<>();
+        PdfDictionary structTreeRoot = document.getCatalog().getPdfObject().getAsDictionary(PdfName.StructTreeRoot);
+        if (structTreeRoot != null) {
+            addStructTreeElementsToSet(structTreeRoot.get(PdfName.K), structTreeElementsSet);
+        }
+        return structTreeElementsSet;
+    }
+
+    private static void addStructTreeElementsToSet(PdfObject structTreeKids, Set<PdfIndirectReference> set) {
+        if (structTreeKids == null) {
+            return;
+        }
+        PdfArray structTreeKidsArray = structTreeKids instanceof PdfArray ? (PdfArray) structTreeKids :
+                new PdfArray(structTreeKids);
+        for (PdfObject kid : structTreeKidsArray) {
+            // Only objects, which can actually be structure elements, are collected. Other struct tree kids
+            // (e.g. content items or any other objects, which are not dictionaries) are not expected to be
+            // modified anywhere else, so they are compared as is later.
+            if (kid instanceof PdfStream || !isStructTreeElement(kid)) {
+                continue;
+            }
+            PdfIndirectReference kidReference = kid.getIndirectReference();
+            boolean alreadyPresent = set.contains(kidReference);
+            if (kidReference != null) {
+                set.add(kidReference);
+            }
+            if (kidReference == null || !alreadyPresent) {
+                addStructTreeElementsToSet(((PdfDictionary) kid).get(PdfName.K), set);
+            }
+        }
+    }
+
+    private Set<PdfIndirectReference> createUsuallyModifiedObjectsSet(PdfDocument document) {
         Set<PdfIndirectReference> usuallyModifiedObjectsSet = new HashSet<>();
         usuallyModifiedObjectsSet.add(document.getCatalog().getPdfObject().getIndirectReference());
         PdfDictionary catalog = document.getCatalog().getPdfObject();
@@ -1850,35 +1920,10 @@ public class DocumentRevisionsValidator {
                 addPageEntriesToSet(catalog.getAsDictionary(PdfName.Pages), usuallyModifiedObjectsSet);
             }
         }
-        if (includeStructTree && catalog.get(PdfName.StructTreeRoot) != null) {
+        if (catalog.get(PdfName.StructTreeRoot) != null) {
             usuallyModifiedObjectsSet.add(catalog.get(PdfName.StructTreeRoot).getIndirectReference());
-            if (catalog.getAsDictionary(PdfName.StructTreeRoot) != null &&
-                    catalog.getAsDictionary(PdfName.StructTreeRoot).get(PdfName.K) != null) {
-                addStructTreeElementsToSet(catalog.getAsDictionary(PdfName.StructTreeRoot).get(PdfName.K),
-                        usuallyModifiedObjectsSet);
-            }
         }
         return usuallyModifiedObjectsSet;
-    }
-
-    private void addStructTreeElementsToSet(PdfObject structTreeRootKids, Set<PdfIndirectReference> set) {
-        if (structTreeRootKids instanceof PdfArray) {
-            set.add(structTreeRootKids.getIndirectReference());
-            addStructTreeElementsToSet((PdfArray) structTreeRootKids, set);
-        } else {
-            addStructTreeElementsToSet(new PdfArray(structTreeRootKids), set);
-        }
-    }
-
-    private void addStructTreeElementsToSet(PdfArray structTreeRootKids, Set<PdfIndirectReference> set) {
-        for (PdfObject kid : structTreeRootKids) {
-            if (kid != null) {
-                set.add(kid.getIndirectReference());
-                if (isStructTreeElement(kid) && ((PdfDictionary) kid).get(PdfName.K) != null) {
-                    addStructTreeElementsToSet(((PdfDictionary) kid).get(PdfName.K), set);
-                }
-            }
-        }
     }
 
     private void addPageEntriesToSet(PdfDictionary page, Set<PdfIndirectReference> set) {
@@ -1952,10 +1997,10 @@ public class DocumentRevisionsValidator {
             PdfIndirectReference indirectReference,
             PdfDocument documentWithoutRevision) {
         for (PdfIndirectReference currentAllowedReference : currentAllowedReferences) {
-            if (isSameReference(currentAllowedReference, indirectReference)) {
+            if (DocumentRevisionPdfObjectComparator.isSameReference(currentAllowedReference, indirectReference)) {
                 return documentWithoutRevision.getPdfObject(indirectReference.getObjNumber()) == null ||
-                        previousAllowedReferences.stream().anyMatch(
-                                reference -> isSameReference(reference, indirectReference));
+                        previousAllowedReferences.stream().anyMatch(reference ->
+                                DocumentRevisionPdfObjectComparator.isSameReference(reference, indirectReference));
             }
         }
         return false;
@@ -2092,6 +2137,12 @@ public class DocumentRevisionsValidator {
             Set<PdfIndirectReference> allowedReferences) {
         for (PdfObject kid : structTreeRootKids) {
             if (kid != null) {
+                if (kid.getIndirectReference() != null && allowedReferences.stream().anyMatch(
+                        reference -> DocumentRevisionPdfObjectComparator.isSameReference(
+                                reference, kid.getIndirectReference()))) {
+                    // Required to not end up in an infinite loop.
+                    continue;
+                }
                 allowedReferences.add(kid.getIndirectReference());
                 if (isStructTreeElement(kid)) {
                     PdfDictionary structTreeElementCopy = new PdfDictionary((PdfDictionary) kid);
@@ -2202,8 +2253,8 @@ public class DocumentRevisionsValidator {
     private void addAllNestedDictionaryEntries(Set<PdfIndirectReference> allowedReferences, PdfDictionary dictionary) {
         for (Map.Entry<PdfName, PdfObject> entry : dictionary.entrySet()) {
             PdfObject value = entry.getValue();
-            if (value.getIndirectReference() != null && allowedReferences.stream().anyMatch(
-                    reference -> isSameReference(reference, value.getIndirectReference()))) {
+            if (value.getIndirectReference() != null && allowedReferences.stream().anyMatch(reference ->
+                    DocumentRevisionPdfObjectComparator.isSameReference(reference, value.getIndirectReference()))) {
                 // Required to not end up in an infinite loop.
                 continue;
             }
@@ -2220,8 +2271,9 @@ public class DocumentRevisionsValidator {
     private void addAllNestedArrayEntries(Set<PdfIndirectReference> allowedReferences, PdfArray pdfArray) {
         for (int i = 0; i < pdfArray.size(); ++i) {
             PdfObject arrayEntry = pdfArray.get(i);
-            if (arrayEntry.getIndirectReference() != null && allowedReferences.stream().anyMatch(
-                    reference -> isSameReference(reference, arrayEntry.getIndirectReference()))) {
+            if (arrayEntry.getIndirectReference() != null && allowedReferences.stream().anyMatch(reference ->
+                    DocumentRevisionPdfObjectComparator.isSameReference(
+                            reference, arrayEntry.getIndirectReference()))) {
                 // Required to not end up in an infinite loop.
                 continue;
             }
