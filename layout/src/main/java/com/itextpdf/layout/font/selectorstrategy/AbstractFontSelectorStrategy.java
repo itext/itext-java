@@ -38,7 +38,8 @@ import java.util.List;
 
 /**
  * The class defines complex implementation of {@link IFontSelectorStrategy} which based on the following algorithm:
- * 1. Find first significant symbol (not whitespace or special).
+ * 1. Find first significant symbol (not whitespace or special). Though, a visible whitespace (e.g. u3000) is considered
+ * significant if it is not contained in the current font.
  * 2. Find font which matches symbol according to passed {@link FontSelector}.
  * 3. Try to append as many symbols as possible using the current font.
  * 4. If symbol is not matched to the current font, go to step 1.
@@ -86,7 +87,13 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
         while (index < text.length()) {
             // Find the best font for first significant symbol
             PdfFont currentFont = null;
-            int indexSignificant = nextSignificantIndex(index, text);
+            int indexSignificant = nextSignificantIndex(index, text, null);
+            if (indexSignificant == text.length()) {
+                // Only non-significant symbols are left. A visible one (e.g. u3000) may still require a font
+                // which contains it, so check them against the font which is used as a fallback.
+                indexSignificant = nextSignificantIndex(index, text,
+                        getPdfFont(fontSelector.bestMatch(), fontProvider, additionalFonts));
+            }
             if (indexSignificant < text.length()) {
                 int codePoint = extractCodePoint(text, indexDiacritic == -1 ? indexSignificant : indexDiacritic);
                 currentFont = matchFont(codePoint, fontSelector, fontProvider, additionalFonts);
@@ -96,16 +103,16 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
             // Try to append as many symbols as possible to the current font
             if (currentFont != null) {
                 Character.UnicodeScript firstScript = null;
-                int to = indexSignificant;
+                int to = index;
                 boolean breakRequested = false;
-                for (int i = indexSignificant; i < text.length(); i++) {
+                for (int i = index; i < text.length(); i++) {
                     int codePoint = extractCodePoint(text, i);
                     if (codePoint > 0xFFFF) {
                         i++;
                     }
                     if (isCurrentFontCheckRequired() && (i != indexDiacritic - 1)) {
                         PdfFont pdfFont = matchFont(codePoint, fontSelector, fontProvider, additionalFonts);
-                        int nextSignificant = nextSignificantIndex(i, text);
+                        int nextSignificant = nextSignificantIndex(i, text, currentFont);
                         // if below describes the case when non-significant (e.g. whitespace, soft-hyphen)
                         // symbol is surrounded by significant symbols
                         if (nextSignificant != i && nextSignificant < text.length()) {
@@ -114,12 +121,25 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
                             // pdfFont - font of the non-significant symbol
                             // nextFont - font to the right of current non-significant symbol
                             if (currentFont != pdfFont && nextFont != currentFont) {
-                                // In this case it means that non-significant symbol will be written by nextFont
-                                // (after break currentFont will be selected based on nextSignificantIndex(index, text))
-                                breakRequested = true;
+                                if (i == index && nextFont != null) {
+                                    // The very first symbol is non-significant for the font selected for
+                                    // the next significant symbol, so it will be written by nextFont.
+                                    currentFont = nextFont;
+                                } else {
+                                    // In this case it means that non-significant symbol will be written by nextFont
+                                    // (after break currentFont will be selected based on
+                                    // nextSignificantIndex(index, text, currentFont))
+                                    breakRequested = true;
+                                }
                             }
                         } else if (pdfFont != null && currentFont != pdfFont) {
-                            breakRequested = true;
+                            if (i == index) {
+                                // The very first symbol is not contained in the font selected for
+                                // the next significant symbol, so choose the font which contains it
+                                currentFont = pdfFont;
+                            } else {
+                                breakRequested = true;
+                            }
                         }
                     }
 
@@ -149,7 +169,8 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
                     }
 
                     Character.UnicodeScript currScript = Character.UnicodeScript.of(codePoint);
-                    if (isSignificantUnicodeScript(currScript)) {
+                    // Leading non-significant symbols must not affect the script based splitting
+                    if (i >= indexSignificant && isSignificantUnicodeScript(currScript)) {
                         if (firstScript == null) {
                             firstScript = currScript;
                         } else if (firstScript != currScript) {
@@ -184,12 +205,20 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
 
             GlyphLine tempGlyphLine = new GlyphLine(resolvedGlyphs);
             GlyphLine finalGlyphLine = TextPreprocessingUtil.replaceSpecialWhitespaceGlyphs(tempGlyphLine, currentFont);
-            result.add(new Tuple2<>(finalGlyphLine, currentFont));
+
+            // Unite runs with the same font to avoid unnecessary font switches
+            if (result.size() > 0 && result.get(result.size() - 1).getSecond() == currentFont) {
+                GlyphLine previousGlyphLine = result.get(result.size() - 1).getFirst();
+                previousGlyphLine.add(finalGlyphLine);
+                previousGlyphLine.setEnd(previousGlyphLine.size());
+            } else {
+                result.add(new Tuple2<>(finalGlyphLine, currentFont));
+            }
         }
 
         return result;
     }
-    
+
     /**
      * Finds the best font which matches passed symbol.
      *
@@ -213,14 +242,27 @@ public abstract class AbstractFontSelectorStrategy implements IFontSelectorStrat
         return matchedFont;
     }
 
-    private static int nextSignificantIndex(int startIndex, String text) {
+    private int nextSignificantIndex(int startIndex, String text, PdfFont currentFont) {
         int nextValidChar = startIndex;
         for (; nextValidChar < text.length(); nextValidChar++) {
-            if (!TextUtil.isWhitespaceOrNonPrintable(text.charAt(nextValidChar))) {
+            final char ch = text.charAt(nextValidChar);
+            if (!TextUtil.isWhitespaceOrNonPrintable(ch) ||
+                    // Only visible spaces (e.g. u3000) require a font which contains them. Control and format
+                    // symbols (line breaks, zero width joiner, etc.) have no visible glyph, so they never
+                    // require a font change.
+                    // Special spaces (u2002, u2003, u2009, etc.) are emulated by the regular space glyph
+                    // (see TextPreprocessingUtil), so they don't require a font change either.
+                    (currentFont != null && isVisibleWhitespace(ch)
+                        && !TextPreprocessingUtil.isEmulatedWhitespace(ch) && !currentFont.containsGlyph(ch)
+                        && matchFont(ch, fontSelector, fontProvider, additionalFonts) != null)) {
                 break;
             }
         }
         return nextValidChar;
+    }
+
+    private static boolean isVisibleWhitespace(char ch) {
+        return Character.getType(ch) == Character.SPACE_SEPARATOR;
     }
 
     private static boolean isSignificantUnicodeScript(Character.UnicodeScript unicodeScript) {

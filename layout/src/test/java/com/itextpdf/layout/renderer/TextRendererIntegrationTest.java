@@ -876,7 +876,7 @@ public class TextRendererIntegrationTest extends ExtendedITextTest {
 
     @Test
     @LogMessages(messages = {
-            @LogMessage(messageTemplate = IoLogMessageConstant.CREATE_COPY_SHOULD_BE_OVERRIDDEN, count = 8)
+            @LogMessage(messageTemplate = IoLogMessageConstant.CREATE_COPY_SHOULD_BE_OVERRIDDEN, count = 1)
     })
     public void customTextRendererShouldOverrideCreateCopyTest() throws IOException, InterruptedException {
         String outFileName = destinationFolder + "customTextRendererShouldOverrideCreateCopyTest.pdf";

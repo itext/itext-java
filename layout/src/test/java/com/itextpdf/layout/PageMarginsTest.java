@@ -232,16 +232,16 @@ public class PageMarginsTest extends ExtendedITextTest {
                     Document document = new Document(pdfDocument)) {
 
                 FontProvider provider = new FontProvider();
-                // This font only contains latin script
-                provider.getFontSet().addFont(FONTS + "NotoSansCJKjp-Regular.otf", null, "NotoSansCJK");
-                // This font does contains Cyrillic script
+                // This font only contains Latin script
+                provider.getFontSet().addFont(FONTS + "Lato-Regular.ttf", null, "Lato");
+                // This font does contain Cyrillic script
                 provider.getFontSet().addFont(FONTS + "NotoSans-Regular.ttf", null, "NotoSans");
 
                 Footnote footnote = new Footnote("Footnote text");
                 footnote.setBackgroundColor(ColorConstants.CYAN);
 
-                FootnoteAnchor anchor = new FootnoteAnchor("Д H", footnote);
-                anchor.setProperty(Property.FONT, new String[] {"NotoSansCJK", "NotoSans"});
+                FootnoteAnchor anchor = new FootnoteAnchor("Latin, кириллица", footnote);
+                anchor.setProperty(Property.FONT, new String[] {"Lato", "NotoSans"});
                 anchor.setProperty(Property.FONT_PROVIDER, provider);
 
                 Paragraph p = new Paragraph(TestResourceUtil.getByronStanza());

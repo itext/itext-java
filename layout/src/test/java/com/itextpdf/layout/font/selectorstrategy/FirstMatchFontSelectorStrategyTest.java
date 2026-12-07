@@ -64,15 +64,13 @@ public class FirstMatchFontSelectorStrategyTest extends ExtendedITextTest {
 
         final List<Tuple2<GlyphLine, PdfFont>> result = strategy.getGlyphLines(
                 "Ми\u0301ръ (mírə)");
-        Assertions.assertEquals(6, result.size());
+        Assertions.assertEquals(5, result.size());
         Assertions.assertEquals("Ми", result.get(0).getFirst().toString());
         Assertions.assertEquals("\u0301", result.get(1).getFirst().toString());
-        Assertions.assertEquals("ръ (", result.get(2).getFirst().toString());
-        Assertions.assertEquals("mír", result.get(3).getFirst().toString());
-        Assertions.assertEquals("ə", result.get(4).getFirst().toString());
-        Assertions.assertEquals(")", result.get(5).getFirst().toString());
+        Assertions.assertEquals("ръ (mír", result.get(2).getFirst().toString());
+        Assertions.assertEquals("ə", result.get(3).getFirst().toString());
+        Assertions.assertEquals(")", result.get(4).getFirst().toString());
         Assertions.assertEquals(result.get(0).getSecond(), result.get(2).getSecond());
-        Assertions.assertEquals(result.get(2).getSecond(), result.get(3).getSecond());
     }
 
     @Test
@@ -81,12 +79,8 @@ public class FirstMatchFontSelectorStrategyTest extends ExtendedITextTest {
 
         final List<Tuple2<GlyphLine, PdfFont>> result = strategy.getGlyphLines(
                 "L with accent: \u004f\u0302 abc");
-        Assertions.assertEquals(3, result.size());
-        Assertions.assertEquals("L with accent: \u004f", result.get(0).getFirst().toString());
-        Assertions.assertEquals("", result.get(1).getFirst().toString());
-        Assertions.assertEquals(" abc", result.get(2).getFirst().toString());
-        Assertions.assertEquals(result.get(0).getSecond(), result.get(2).getSecond());
-        Assertions.assertEquals(result.get(0).getSecond(), result.get(1).getSecond());
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals("L with accent: \u004f abc", result.get(0).getFirst().toString());
     }
 
     @Test
@@ -134,7 +128,7 @@ public class FirstMatchFontSelectorStrategyTest extends ExtendedITextTest {
     @Test
     public void ideographicSpaceRequireFontChangeTest() {
         IFontSelectorStrategy strategy =
-                FontSelectorTestsUtil.createStrategyWithNotoSansCJKAndFreeSans(new FirstMatchFontSelectorStrategyFactory());
+                FontSelectorTestsUtil.createStrategyWithFreeSansAndNotoSansCJK(new FirstMatchFontSelectorStrategyFactory());
         final List<Tuple2<GlyphLine, PdfFont>> result = strategy.getGlyphLines(
                 "EC50:\u3000\u5F53\u65B9");
 
