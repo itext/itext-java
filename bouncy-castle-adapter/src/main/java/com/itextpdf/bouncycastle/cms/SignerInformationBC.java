@@ -22,17 +22,17 @@
  */
 package com.itextpdf.bouncycastle.cms;
 
+import com.itextpdf.bouncycastle.BouncyCastleFactory;
 import com.itextpdf.bouncycastle.operator.OperatorCreationExceptionBC;
 import com.itextpdf.commons.bouncycastle.cms.AbstractCMSException;
 import com.itextpdf.commons.bouncycastle.cms.ISignerId;
 import com.itextpdf.commons.bouncycastle.cms.ISignerInformation;
-
-import java.security.cert.X509Certificate;
 import org.bouncycastle.cms.CMSException;
 import org.bouncycastle.cms.SignerInformation;
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
-import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.OperatorCreationException;
+
+import java.security.cert.X509Certificate;
 
 /**
  * Wrapper class for {@link SignerInformation}.
@@ -73,7 +73,7 @@ public class SignerInformationBC implements ISignerInformation {
     public boolean verify(X509Certificate certificate) throws AbstractCMSException, OperatorCreationExceptionBC {
         try {
             return signerInformation.verify(new JcaSimpleSignerInfoVerifierBuilder()
-                    .setProvider(new BouncyCastleProvider())
+                    .setProvider(new BouncyCastleFactory().getProvider())
                     .build(certificate));
         } catch (CMSException e) {
             throw new CMSExceptionBC(e);
