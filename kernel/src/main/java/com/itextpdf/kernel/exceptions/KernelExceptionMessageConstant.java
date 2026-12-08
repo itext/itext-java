@@ -321,6 +321,10 @@ public final class KernelExceptionMessageConstant {
     public static final String MAC_VALIDATION_EXCEPTION = "Unexpected exception occurred during MAC token validation.";
     public static final String MAC_VALIDATION_FAILED =
             "MAC integrity protection was compromised. Document content was modified.";
+    public static final String MAC_VALIDATION_BYTE_RANGE_DOES_NOT_COVER_WHOLE_DOCUMENT =
+            "MAC integrity protection byte range does not cover the whole document.";
+    public static final String MAC_VALIDATION_MAC_VALUE_NOT_EXCLUDED =
+            "MAC integrity protection byte range does not exclude the expected MAC value.";
     public static final String MAC_VALIDATION_NO_SALT = "MAC token validation failed. Salt is not found.";
     public static final String METADATA_SHALL_BE_PRESENT_IN_THE_CATALOG_DICTIONARY =
             "Metadata shall be present in the catalog dictionary.";
