@@ -69,6 +69,14 @@ class MacSignatureContainerReader extends MacContainerReader {
         return parseMacContainerFromSignatureContainer(contentsString.getValueBytes());
     }
 
+    @Override
+    byte[] parseExcludedValue(PdfDictionary authDictionary) {
+        PdfDictionary signatureDictionary = getSignatureDictionary(authDictionary);
+        PdfString contentsString = signatureDictionary.getAsString(PdfName.Contents);
+        contentsString.markAsUnencryptedObject();
+        return contentsString.getValueBytes();
+    }
+
     private static byte[] parseSignatureValueFromSignatureContainer(byte[] signature) {
         try {
             IASN1Sequence signerInfoSeq = parseSignerInfoSequence(signature);

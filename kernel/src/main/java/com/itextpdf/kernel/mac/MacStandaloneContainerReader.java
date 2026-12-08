@@ -49,4 +49,9 @@ class MacStandaloneContainerReader extends MacContainerReader {
         }
         return authDictionary.getAsString(PdfName.MAC).getValueBytes();
     }
+
+    @Override
+    byte[] parseExcludedValue(PdfDictionary authDictionary) {
+        return parseMacContainer(authDictionary);
+    }
 }
