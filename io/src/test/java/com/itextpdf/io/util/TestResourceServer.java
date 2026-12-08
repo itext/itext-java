@@ -115,7 +115,8 @@ public class TestResourceServer {
         }catch (IOException e) {
             throw new RuntimeException(e);
         }
-        server.createContext("/", new HttpRequestHandler(connectionHandlers));
+        HttpRequestHandler handler = new HttpRequestHandler(connectionHandlers);
+        server.createContext("/", handler);
         server.setExecutor(null); // creates a default executor
         server.start();
         return true;
@@ -178,36 +179,26 @@ public class TestResourceServer {
         }
         public void handle(HttpExchange t) throws IOException {
             InputStream is = t.getRequestBody();
-            byte[] content = null; // .. read the request body
-            try {
-                int expectedSize = t.getRequestHeaders().getFirst("Content-Length") != null ?
-                        Integer.parseInt(t.getRequestHeaders().getFirst("Content-Length")) : 0;
-                content = readBody(is, expectedSize);
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
+            int expectedSize = t.getRequestHeaders().getFirst("Content-Length") != null ?
+                    Integer.parseInt(t.getRequestHeaders().getFirst("Content-Length")) : 0;
+            byte[] content = readBody(is, expectedSize);
             Request request = new Request(t, content);
-            connectionHandlers[handlerIndex].accept(t,request);
+            connectionHandlers[handlerIndex].accept(t, request);
             handlerIndex = (handlerIndex + 1) % connectionHandlers.length;
         }
 
-        private byte[] readBody(InputStream is, int expectedSize) throws IOException, InterruptedException {
-            byte[] result = new byte[expectedSize];
-            int i = 0;
-            long startTime = System.currentTimeMillis();
-            while ( i < expectedSize) {
-                if (is.available() > 0) {
-                    result[i++] = (byte) is.read();
-                } else {
-                    if (System.currentTimeMillis() - startTime < 2000) {
-                        Thread.sleep(0);
-                    } else {
-                        System.out.println("Timeout waiting for content");
-
-                        throw new IOException("Timeout waiting for data");
-
-                    }
+        private byte[] readBody(final InputStream is, final int expectedSize) throws IOException {
+            final byte[] result = new byte[expectedSize];
+            if (expectedSize == 0) {
+                return result;
+            }
+            int off = 0;
+            while (off < expectedSize) {
+                int n = is.read(result, off, expectedSize - off);
+                if (n < 0) {
+                    throw new IOException("Unexpected EOF after " + off + " of " + expectedSize + " bytes");
                 }
+                off += n;
             }
             return result;
         }

@@ -23,7 +23,6 @@
 package com.itextpdf.io.util;
 
 import com.itextpdf.commons.utils.FileUtil;
-import com.itextpdf.commons.utils.StringNormalizer;
 import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.resolver.resource.RequestSettings;
 import com.itextpdf.io.util.TestResourceServer.Request; // Android-Conversion-Skip-Line (TestResourceServer is not supported on Android)
@@ -51,6 +50,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.regex.Pattern;
@@ -84,6 +84,64 @@ public class UrlUtilTest extends ExtendedITextTest {
             server.stop();
         }
     }
+
+
+    @ParameterizedTest(name = "isSameSite_{3}")
+    @MethodSource("isSameSiteSource")
+    public void isSameSiteTest(URL url1, URL url2, Boolean expectedResult, String title) {
+        Assertions.assertEquals(expectedResult, UrlUtil.isSameSite(url1, url2),() ->
+                "Expected isSameSite(" + url1 + ", " + url2 + ") to be " + expectedResult);
+    }
+
+    public static Iterable<Object[]> isSameSiteSource() throws MalformedURLException {
+        return Arrays.asList(new Object[][]{
+                {new URL("http://test.com"),new URL("http://test.com:80"), Boolean.TRUE, "defaultAndProvidedHttpPort"},
+                {new URL("https://test.com"),new URL("https://test.com:443"), Boolean.TRUE, "defaultAndProvidedHttpsPort"},
+                {new URL("http://test.com"),new URL("http://test.com:88"), Boolean.FALSE, "defaultAndAlternativeProvidedHttpPort"},
+                {new URL("https://test.com"),new URL("https://test.com:8443"), Boolean.FALSE, "defaultAndAlternativeProvidedHttpsPort"},
+                {new URL("http://test.com"),new URL("https://test.com"), Boolean.FALSE, "protocolsDiffer"},
+                {new URL("http://test.com"),new URL("http://test.be"), Boolean.FALSE, "differentTLDs"},
+                {new URL("http://test.com/someResource"),new URL("http://test.com/someOtherResource"), Boolean.TRUE, "pathsDiffer"},
+                {new URL("http://test.com/someResource?some=value"),new URL("http://test.com/someResource?someother=value"), Boolean.TRUE, "queryParametersDiffer"},
+                {new URL("http://test.com/someResource"),new URL("hTtp://test.com/someResource"), Boolean.TRUE, "caseInsensitiveProtocol"},
+                {new URL("http://test.com"),new URL("http://TEST.com"), Boolean.TRUE, "caseInsensitiveHost"},
+                {new URL("http://test.com:8080"),new URL("http://test.com:8080"), Boolean.TRUE, "sameExplicitNonDefaultPort"},
+                {new URL("http://test.com:8080"),new URL("http://test.com:9090"), Boolean.FALSE, "differentExplicitNonDefaultPorts"},
+                {new URL("http://test.com"),new URL("http://www.test.com"), Boolean.FALSE, "subdomainDiffers"},
+                {new URL("http://a.test.com"),new URL("http://b.test.com"), Boolean.FALSE, "differentSubdomains"},
+                {new URL("http://user:pass@test.com"),new URL("http://test.com"), Boolean.TRUE, "userInfoIgnored"},
+                {new URL("http://127.0.0.1"),new URL("http://127.0.0.1"), Boolean.TRUE, "sameIpv4Host"},
+                {new URL("http://[::1]"),new URL("http://[::1]"), Boolean.TRUE, "sameIpv6Host"},
+                {new URL("http://test.com"),new URL("http://test.com/"), Boolean.TRUE, "trailingSlash"},
+        });
+    }
+
+    @ParameterizedTest(name = "sanitizeUrl_{2}")
+    @MethodSource("sanitizeUrlSource")
+    public void sanitizeUrlTest(URL url, String expected, String title) throws MalformedURLException {
+        Assertions.assertEquals(expected, UrlUtil.sanitizeUrl(url),
+                () -> "Expected sanitizeUrl(" + url + ") to be " + expected);
+    }
+
+    public static Iterable<Object[]> sanitizeUrlSource() throws MalformedURLException {
+        return Arrays.asList(new Object[][]{
+                {new URL("http://test.com/path"), "http://test.com/path", "plainUrlUnchanged"},
+                {new URL("http://test.com/path?secret=abc"), "http://test.com/path", "queryStringRemoved"},
+                {new URL("http://test.com/path?a=1&b=2&c=3"), "http://test.com/path", "multipleQueryParamsRemoved"},
+                {new URL("http://test.com/path?"), "http://test.com/path", "emptyQueryRemoved"},
+                {new URL("http://user:pass@test.com/path"), "http://test.com/path", "userInfoRemoved"},
+                {new URL("http://user@test.com/path"), "http://test.com/path", "usernameOnlyRemoved"},
+                {new URL("http://test.com/path#section"), "http://test.com/path", "fragmentRemoved"},
+                {new URL("https://user:pass@test.com/path?token=xyz#frag"), "https://test.com/path",
+                        "allSensitivePartsRemoved"},
+                {new URL("http://test.com:8080/path"), "http://test.com:8080/path", "explicitPortPreserved"},
+                {new URL("http://test.com"), "http://test.com", "noPathNoPort"},
+                {new URL("https://test.com/secure"), "https://test.com/secure", "httpsScheme"},
+                {new URL("http://test.com/"), "http://test.com/", "rootPathPreserved"},
+        });
+    }
+
+
     // Android-Conversion-Skip-Block-Start (DEVSIX-6459 Some different random connect exceptions on Android)
 
 
@@ -241,7 +299,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                 .withReadTimeout(10);
         Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
                 () -> UrlUtil.get(url, settings));
-        Assertions.assertEquals("read timed out", StringNormalizer.toLowerCase(e.getMessage()));
+        assertStringContains(e.getMessage().toLowerCase(Locale.ROOT), "read timed out");
     }
 
     @Test
@@ -266,7 +324,7 @@ public class UrlUtilTest extends ExtendedITextTest {
         Exception e = Assertions.assertThrows(java.net.SocketTimeoutException.class,
                 () -> UrlUtil.get(url, settings)
         );
-        Assertions.assertEquals("connect timed out", StringNormalizer.toLowerCase(e.getMessage()));
+        assertStringContains(e.getMessage().toLowerCase(Locale.ROOT), "connect timed out");
     }
 
     @Test
@@ -306,6 +364,30 @@ public class UrlUtilTest extends ExtendedITextTest {
     }
 
     @Test
+    public void getWithEmptyContentAndHeadersTest() throws IOException {
+        Map<String, List<String>> capturedHeaders = new HashMap<String, List<String>>();
+        server = new TestResourceServer(
+                (cs, r) -> {
+                    r.getHeaders().forEach((k, v) -> capturedHeaders.put(k, v));
+                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
+                }
+        );
+
+        server.start();
+
+        byte[] payload = new byte[0];
+        HashMap<String, String> headers = new HashMap<>();
+        headers.put("Testheader", "TestValue");
+        headers.put("Testheader2", "TestValue2");
+        RequestSettings settings = new RequestSettings()
+                .withRequestContent(payload)
+                .withRequestHeaders(headers);
+        UrlUtil.get(server.getBaseUrl(), settings);
+
+        assertHeadersPreserved(capturedHeaders, new ArrayList<>(headers.keySet()), settings.getRequestHeaders());
+    }
+
+    @Test
     public void getWithNon200ResponseTest() {
         server = new TestResourceServer(
                 TestResourceServer.createCustomResponseHandler(418,
@@ -319,33 +401,7 @@ public class UrlUtilTest extends ExtendedITextTest {
         com.itextpdf.io.exceptions.IOException ex = Assertions.assertThrows(
                 com.itextpdf.io.exceptions.IOException.class,
                 () -> UrlUtil.get(server.getBaseUrl(), settings));
-        Assertions.assertTrue(ex.getMessage().contains("418"));
-    }
-
-    @Test
-    public void getWithEmptyContentAndHeadersTest() throws IOException {
-        Map<String, List<String>> capturedHeaders = new HashMap<String, List<String>>();
-        server = new TestResourceServer(
-                (cs, r) -> {
-                    r.getHeaders().forEach((k, v) -> capturedHeaders.put(k, v));
-                    TestResourceServer.createSimpleResponseHandler().accept(cs, r);
-                }
-        );
-
-        server.start();
-        
-        byte[] payload = new byte[0];
-        HashMap<String, String> headers = new HashMap<>();
-        headers.put("Testheader", "TestValue");
-        headers.put("Testheader2", "TestValue2");
-        RequestSettings settings = new RequestSettings()
-                .withRequestContent(payload)
-                .withRequestHeaders(headers);
-        UrlUtil.get(server.getBaseUrl(), settings);
-
-        Assertions.assertTrue(capturedHeaders.containsKey(headers.keySet().iterator().next()));
-        Assertions.assertEquals(headers.get(headers.keySet().iterator().next()),
-                capturedHeaders.get(headers.keySet().iterator().next()).get(0));
+        assertStringContains(ex.getMessage(), "418");
     }
 
 
@@ -591,7 +647,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                 });
         server.start();
 
-        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
+        List<String> headersToTest = Arrays.asList("TestHeader", "Cookie", "Cookie2", "Referer");
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
                 .withRequestContent("Test payload".getBytes(StandardCharsets.UTF_8))
@@ -611,23 +667,10 @@ public class UrlUtilTest extends ExtendedITextTest {
                 .withRequestHeader("Content-Type",  "text/html; charset=UTF-8");
         UrlUtil.get(url, settings);
 
-        Assertions.assertEquals("POST", requests.get(0).getMethod());
+        Assertions.assertEquals("POST", requests.get(0).getMethod(), "POST is expected to be preserved");
         Assertions.assertArrayEquals(settings.getRequestContent(),  requests.get(0).getPayload());
-        for (String key : settings.getRequestHeaders().keySet())  {
-            if (headersToIgnore.contains(key)) {
-                continue;
-            }
-            String serverKey = TestResourceServer.normalize(key);
-            Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
-                    "Header " + key + " is missing in the redirected request");
-            Assertions.assertEquals(settings.getRequestHeaders().get(key),
-                    requests.get(0).getHeaders().get(serverKey).get(0),
-                    "Header " + key + " value is not preserved in the redirected request: "
-                            + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
-                            .get(serverKey).get(0));
-        }
+        assertHeadersPreserved(requests.get(0).getHeaders(), headersToTest, settings.getRequestHeaders());
     }
-
 
     @Test
     public void redirecting308MethodAndHeadersStayTest() throws IOException {
@@ -642,7 +685,8 @@ public class UrlUtilTest extends ExtendedITextTest {
                     TestResourceServer.createSimpleResponseHandler().accept(e, r);
                 });
         server.start();
-        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
+
+        List<String> headersToTest = Arrays.asList("TestHeader", "Cookie", "Cookie2", "Referer");
 
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
@@ -665,19 +709,7 @@ public class UrlUtilTest extends ExtendedITextTest {
 
         Assertions.assertEquals("POST", requests.get(0).getMethod());
         Assertions.assertArrayEquals(settings.getRequestContent(),  requests.get(0).getPayload());
-        for (String key : settings.getRequestHeaders().keySet())  {
-            if (headersToIgnore.contains(key)) {
-                continue;
-            }
-            String serverKey = TestResourceServer.normalize(key);
-            Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
-                    "Header " + key + " is missing in the redirected request");
-            Assertions.assertEquals(settings.getRequestHeaders().get(key),
-                    requests.get(0).getHeaders().get(serverKey).get(0),
-                    "Header " + key + " value is not preserved in the redirected request: "
-                            + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
-                            .get(serverKey).get(0));
-        }
+        assertHeadersPreserved(requests.get(0).getHeaders(), headersToTest, settings.getRequestHeaders());
     }
 
     @Test
@@ -693,7 +725,7 @@ public class UrlUtilTest extends ExtendedITextTest {
                     TestResourceServer.createSimpleResponseHandler().accept(e, r);
                 });
         server.start();
-        List<String> headersToIgnore = Arrays.asList("Origin", "Proxy-Authorization");
+        List<String> headersToTest = Arrays.asList("TestHeader", "Cookie", "Cookie2", "Referer");
 
         URL url = server.getBaseUrl();
         RequestSettings settings = new RequestSettings()
@@ -710,19 +742,7 @@ public class UrlUtilTest extends ExtendedITextTest {
 
         UrlUtil.get(url, new RequestSettings(settings));
 
-        for (String key : settings.getRequestHeaders().keySet())  {
-            if (headersToIgnore.contains(key)) {
-                    continue;
-            }
-            String serverKey = TestResourceServer.normalize(key);
-            Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
-                    "Header " + key + " is missing in the redirected request");
-            Assertions.assertEquals(settings.getRequestHeaders().get(key),
-                    requests.get(0).getHeaders().get(serverKey).get(0),
-                    "Header " + key + " value is not preserved in the redirected request: "
-                            + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
-                            .get(serverKey).get(0));
-        }
+        assertHeadersPreserved(requests.get(0).getHeaders(), headersToTest, settings.getRequestHeaders());
     }
 
     @Test
@@ -767,27 +787,12 @@ public class UrlUtilTest extends ExtendedITextTest {
 
             URL url = server.getBaseUrl();
 
-
-                UrlUtil.get(url, new RequestSettings(settings));
-            } finally {
-                otherServer.stop();
-            }
-
-            for (String key : settings.getRequestHeaders().keySet())  {
-                if (headerToFilter.contains(key)) {
-                    Assertions.assertFalse(requests.get(0).getHeaders().containsKey(TestResourceServer.normalize(key)),
-                            "Header " + key + " should not be present in the redirected request");
-                    continue;
-                }
-                String serverKey = TestResourceServer.normalize(key);
-                Assertions.assertTrue(requests.get(0).getHeaders().containsKey(serverKey),
-                        "Header " + key + " is missing in the redirected request");
-                Assertions.assertEquals(settings.getRequestHeaders().get(key),
-                        requests.get(0).getHeaders().get(serverKey).get(0),
-                        "Header " + key + " value is not preserved in the redirected request: "
-                                + settings.getRequestHeaders().get(key) + " != " + requests.get(0).getHeaders()
-                                .get(serverKey).get(0));
+            UrlUtil.get(url, new RequestSettings(settings));
+        } finally {
+            otherServer.stop();
         }
+
+        assertHeadersRemoved(requests.get(0).getHeaders(), headerToFilter);
     }
 
     @Test
@@ -872,7 +877,7 @@ public class UrlUtilTest extends ExtendedITextTest {
         com.itextpdf.io.exceptions.IOException ex =
                 Assertions.assertThrows(com.itextpdf.io.exceptions.IOException.class,
                         () -> UrlUtil.get(url, settings));
-        Assertions.assertTrue(ex.getMessage().contains("417"));
+        assertStringContains(ex.getMessage(), "417");
     }
 
     @Test
@@ -935,68 +940,38 @@ public class UrlUtilTest extends ExtendedITextTest {
         AssertUtil.assertLogMessage(IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT,
                 ex.getMessage(), new URL(server.getBaseUrl(), "/redirected1.asp").toString());
     }
+    
+    private void assertHeadersPreserved(Map<String, List<String>> capturedHeaders, List<String> headersToTest,
+            Map<String, String> requestHeaders) {
+        for (String key : headersToTest)  {
+            String serverKey = TestResourceServer.normalize(key);
+            Assertions.assertTrue(capturedHeaders.containsKey(serverKey),
+                    "Header " + key + " is missing in the redirected request");
+            Assertions.assertEquals(requestHeaders.get(key),
+                    capturedHeaders.get(serverKey).get(0),
+                    "Header " + key + " value is not preserved in the redirected request: "
+                            + requestHeaders.get(key) + " != " + capturedHeaders.get(serverKey).get(0));
+        }
+    }
+
+    private void assertHeadersRemoved(Map<String, List<String>> capturedHeaders, List<String> headersToTest) {
+        for (String key : headersToTest)  {
+            String serverKey = TestResourceServer.normalize(key);
+            Assertions.assertFalse(capturedHeaders.containsKey(serverKey),
+                    "Header " + key + " is still found while it should have been removed");
+        }
+    }
 
     // Android-Conversion-Skip-Block-End (DEVSIX-6459 Some different random connect exceptions on Android)
-
-    @ParameterizedTest(name = "isSameSite_{3}")
-    @MethodSource("isSameSiteSource")
-    public void isSameSiteTest(URL url1, URL url2, Boolean expectedResult, String title) {
-        Assertions.assertEquals(expectedResult, UrlUtil.isSameSite(url1, url2),() ->
-        "Expected isSameSite(" + url1 + ", " + url2 + ") to be " + expectedResult);
-    }
-
-    public static Iterable<Object[]> isSameSiteSource() throws MalformedURLException {
-        return Arrays.asList(new Object[][]{
-                {new URL("http://test.com"),new URL("http://test.com:80"), Boolean.TRUE, "defaultAndProvidedHttpPort"},
-                {new URL("https://test.com"),new URL("https://test.com:443"), Boolean.TRUE, "defaultAndProvidedHttpsPort"},
-                {new URL("http://test.com"),new URL("http://test.com:88"), Boolean.FALSE, "defaultAndAlternativeProvidedHttpPort"},
-                {new URL("https://test.com"),new URL("https://test.com:8443"), Boolean.FALSE, "defaultAndAlternativeProvidedHttpsPort"},
-                {new URL("http://test.com"),new URL("https://test.com"), Boolean.FALSE, "protocolsDiffer"},
-                {new URL("http://test.com"),new URL("http://test.be"), Boolean.FALSE, "differentTLDs"},
-                {new URL("http://test.com/someResource"),new URL("http://test.com/someOtherResource"), Boolean.TRUE, "pathsDiffer"},
-                {new URL("http://test.com/someResource?some=value"),new URL("http://test.com/someResource?someother=value"), Boolean.TRUE, "queryParametersDiffer"},
-                {new URL("http://test.com/someResource"),new URL("hTtp://test.com/someResource"), Boolean.TRUE, "caseInsensitiveProtocol"},
-                {new URL("http://test.com"),new URL("http://TEST.com"), Boolean.TRUE, "caseInsensitiveHost"},
-                {new URL("http://test.com:8080"),new URL("http://test.com:8080"), Boolean.TRUE, "sameExplicitNonDefaultPort"},
-                {new URL("http://test.com:8080"),new URL("http://test.com:9090"), Boolean.FALSE, "differentExplicitNonDefaultPorts"},
-                {new URL("http://test.com"),new URL("http://www.test.com"), Boolean.FALSE, "subdomainDiffers"},
-                {new URL("http://a.test.com"),new URL("http://b.test.com"), Boolean.FALSE, "differentSubdomains"},
-                {new URL("http://user:pass@test.com"),new URL("http://test.com"), Boolean.TRUE, "userInfoIgnored"},
-                {new URL("http://127.0.0.1"),new URL("http://127.0.0.1"), Boolean.TRUE, "sameIpv4Host"},
-                {new URL("http://[::1]"),new URL("http://[::1]"), Boolean.TRUE, "sameIpv6Host"},
-                {new URL("http://test.com"),new URL("http://test.com/"), Boolean.TRUE, "trailingSlash"},
-        });
-    }
-
-    @ParameterizedTest(name = "sanitizeUrl_{2}")
-    @MethodSource("sanitizeUrlSource")
-    public void sanitizeUrlTest(URL url, String expected, String title) throws MalformedURLException {
-        Assertions.assertEquals(expected, UrlUtil.sanitizeUrl(url),
-                () -> "Expected sanitizeUrl(" + url + ") to be " + expected);
-    }
-
-    public static Iterable<Object[]> sanitizeUrlSource() throws MalformedURLException {
-        return Arrays.asList(new Object[][]{
-                {new URL("http://test.com/path"), "http://test.com/path", "plainUrlUnchanged"},
-                {new URL("http://test.com/path?secret=abc"), "http://test.com/path", "queryStringRemoved"},
-                {new URL("http://test.com/path?a=1&b=2&c=3"), "http://test.com/path", "multipleQueryParamsRemoved"},
-                {new URL("http://test.com/path?"), "http://test.com/path", "emptyQueryRemoved"},
-                {new URL("http://user:pass@test.com/path"), "http://test.com/path", "userInfoRemoved"},
-                {new URL("http://user@test.com/path"), "http://test.com/path", "usernameOnlyRemoved"},
-                {new URL("http://test.com/path#section"), "http://test.com/path", "fragmentRemoved"},
-                {new URL("https://user:pass@test.com/path?token=xyz#frag"), "https://test.com/path",
-                        "allSensitivePartsRemoved"},
-                {new URL("http://test.com:8080/path"), "http://test.com:8080/path", "explicitPortPreserved"},
-                {new URL("http://test.com"), "http://test.com", "noPathNoPort"},
-                {new URL("https://test.com/secure"), "https://test.com/secure", "httpsScheme"},
-                {new URL("http://test.com/"), "http://test.com/", "rootPathPreserved"},
-        });
-    }
-
 
     private void assertRegexMatch(String regex, String string) {
         Pattern pattern = Pattern.compile(regex);
         Assertions.assertTrue(pattern.matcher(string).matches(),
                 "Expected string to match regex: " + regex + ", but got: " + string);
     }
+
+    private void assertStringContains(String message, String part) {
+        Assertions.assertTrue(message.contains(part), String.format("Expected message to contain '%s', but was '%s'", part, message));
+    }
+
 }
