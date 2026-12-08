@@ -170,7 +170,7 @@ public class PdfOCProperties extends PdfObjectWrapper<PdfDictionary> {
 
         PdfArray order = new PdfArray();
         for (PdfLayer element : docOrder) {
-            getOCGOrder(order, element);
+            getOCGOrder(order, element, new HashSet<>());
         }
         filledDDictionary.put(PdfName.Order, order);
 
@@ -273,23 +273,73 @@ public class PdfOCProperties extends PdfObjectWrapper<PdfDictionary> {
      * Gets the order of the layers in which they will be displayed in the layer view panel,
      * including nesting.
      */
-    private static void getOCGOrder(PdfArray order, PdfLayer layer) {
-        if (!layer.isOnPanel())
+    private static void getOCGOrder(PdfArray order, PdfLayer layer, Set<PdfLayer> ancestorsPath) {
+        if (!layer.isOnPanel()) {
             return;
-        if (layer.getTitle() == null)
-            order.add(layer.getPdfObject().getIndirectReference());
-        List<PdfLayer> children = layer.getChildren();
-        if (children == null)
-            return;
-        PdfArray kids = new PdfArray();
-        if (layer.getTitle() != null)
-            kids.add(new PdfString(layer.getTitle(), PdfEncodings.UNICODE_BIG));
-        for (PdfLayer child : children) {
-            getOCGOrder(kids, child);
         }
+        if (layer.getTitle() == null) {
+            order.add(layer.getPdfObject().getIndirectReference());
+        }
+        List<PdfLayer> children = layer.getChildren();
+        if (children == null) {
+            return;
+        }
+        PdfArray kids = new PdfArray();
+        if (layer.getTitle() != null) {
+            kids.add(new PdfString(layer.getTitle(), PdfEncodings.UNICODE_BIG));
+        }
+        ancestorsPath.add(layer);
+        for (PdfLayer child : children) {
+            if (ancestorsPath.contains(child)) {
+                LOGGER.warn(() -> MessageFormatUtil.format(KernelLogMessageConstant.LAYER_HIERARCHY_CYCLE_SKIPPED,
+                        getLayerDisplayName(child)));
+                continue;
+            }
+            getOCGOrder(kids, child, ancestorsPath);
+        }
+        ancestorsPath.remove(layer);
         if (!kids.isEmpty()) {
             order.add(kids);
         }
+    }
+
+    private static boolean isLayerOrItsAncestor(PdfLayer candidate, PdfLayer layer) {
+        Set<PdfLayer> visited = new HashSet<>();
+        List<PdfLayer> toVisit = new ArrayList<>();
+        toVisit.add(layer);
+        while (!toVisit.isEmpty()) {
+            PdfLayer current = toVisit.remove(toVisit.size() - 1);
+            if (current == candidate) {
+                return true;
+            }
+            boolean contains = visited.contains(current);
+            visited.add(current);
+            if (!contains && current.getParents() != null) {
+                toVisit.addAll(current.getParents());
+            }
+        }
+        return false;
+    }
+
+    private static PdfLayer findTitleChild(PdfLayer parent, String title) {
+        List<PdfLayer> children = parent.getChildren();
+        if (children == null) {
+            return null;
+        }
+        for (PdfLayer child : children) {
+            if (title.equals(child.getTitle())) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static String getLayerDisplayName(PdfLayer layer) {
+        if (layer.getTitle() != null) {
+            return layer.getTitle();
+        }
+        PdfString name = layer.getPdfObject().getAsString(PdfName.Name);
+        return name == null ? String.valueOf(layer.getIndirectReference()) : name.toUnicodeString();
     }
 
     private static void copyDDictionaryField(PdfName fieldToAdd, PdfDictionary fromDictionary, PdfDictionary toDictionary) {
@@ -443,7 +493,13 @@ public class PdfOCProperties extends PdfObjectWrapper<PdfDictionary> {
                 }
 
                 if (parent != null) {
-                    parent.addChild(layer);
+                    if (isLayerOrItsAncestor(layer, parent)) {
+                        // Nesting the layer here would create a cycle, the layer is already present on this branch.
+                        LOGGER.warn(() -> MessageFormatUtil.format(
+                                KernelLogMessageConstant.LAYER_HIERARCHY_CYCLE_SKIPPED, getLayerDisplayName(layer)));
+                    } else {
+                        parent.addChild(layer);
+                    }
                 }
 
                 if (i + 1 < orderArray.size() && orderArray.get(i + 1).getType() == PdfObject.ARRAY) {
@@ -469,6 +525,16 @@ public class PdfOCProperties extends PdfObjectWrapper<PdfDictionary> {
                         titleLayer.onPanel = true;
                         layers.add(titleLayer);
                         titleLayers.put(title, titleLayer);
+                    } else if (parent != null && isLayerOrItsAncestor(titleLayer, parent)) {
+                        // Title folders have no identity in PDF, they are only labels. Reusing the existing title
+                        // layer here would make it its own ancestor, so a folder with the same title under the
+                        // current parent is reused, or a separate one is created if there is none yet.
+                        titleLayer = findTitleChild(parent, title.toUnicodeString());
+                        if (titleLayer == null) {
+                            titleLayer = PdfLayer.createTitleSilent(title.toUnicodeString(), getDocument());
+                            titleLayer.onPanel = true;
+                            layers.add(titleLayer);
+                        }
                     }
 
                     if (parent != null) {
