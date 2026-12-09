@@ -55,9 +55,8 @@ class DocType1Font extends Type1Font implements IDocFontProgram {
     static Type1Font createFontProgram(PdfDictionary fontDictionary, FontEncoding fontEncoding,
             CMapToUnicode toUnicode) {
         final String baseFont = getBaseFont(fontDictionary);
-        // Only standard fonts are looked up by name, other names would be opened as files or URLs
-        if (!fontDictionary.containsKey(PdfName.FontDescriptor)
-                && StandardFonts.isStandardFont(baseFont)) {
+        if (!fontDictionary.containsKey(PdfName.FontDescriptor)) {
+            // Only standard fonts are resolved by name, see getType1Font
             final Type1Font type1StdFont = getType1Font(baseFont);
             if (type1StdFont != null) {
                 type1StdFont.initializeGlyphs(fontEncoding);
@@ -111,6 +110,9 @@ class DocType1Font extends Type1Font implements IDocFontProgram {
     }
 
     static Type1Font getType1Font(String baseFont) {
+        if (!StandardFonts.isStandardFont(baseFont)) {
+            return null;
+        }
         try {
             //if there are no font modifiers, cached font could be used,
             //otherwise a new instance should be created.
