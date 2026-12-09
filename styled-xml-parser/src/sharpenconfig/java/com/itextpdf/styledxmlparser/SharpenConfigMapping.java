@@ -50,7 +50,7 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.addFullName("Org.Jsoup.Nodes.Attribute");
         configurator.addFullName("Org.Jsoup.Nodes.Element");
 
-        configurator.mapType("java.io.PushbackInputStream", "SharpenRuntime.JavaPushbackInputStream");
+        configurator.mapType("java.io.PushbackInputStream", "iText.Sharpen.Runtime.JavaPushbackInputStream");
         configurator.mapMethod("java.util.stream.Stream.findFirst", "First");
         configurator.addCustomUsingDeclaration("com.itextpdf.styledxmlparser.node.impl.jsoup.JsoupHtmlParser",
                 Arrays.asList("iText.Commons.Internal.Runtime"));
