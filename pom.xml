@@ -116,7 +116,7 @@
     <surefire.version>3.0.0-M3</surefire.version>
     <apache.santuario.version>3.0.6</apache.santuario.version>
 
-    <sharpen.version>1.5</sharpen.version>
+    <sharpen.version>1.7</sharpen.version>
     <sharpen.builddotnet>false</sharpen.builddotnet>
     <sharpen.showdiff>false</sharpen.showdiff>
     <sharpen.phase>none</sharpen.phase>
