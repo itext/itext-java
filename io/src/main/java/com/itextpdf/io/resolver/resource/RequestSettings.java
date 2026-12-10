@@ -35,7 +35,7 @@ import javax.net.ssl.SSLContext;
 
 /**
  * This class is used to configure the request settings
- * used by the {@link DefaultResourceRetriever} class.
+ * used by the {@code DefaultResourceRetriever} class.
  */
 public class RequestSettings {
     // 30 seconds for getting a connection to the server
