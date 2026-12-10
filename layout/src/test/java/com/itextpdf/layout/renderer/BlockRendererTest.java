@@ -333,6 +333,44 @@ public class BlockRendererTest extends ExtendedITextTest {
         Assertions.assertNull(new CompareTool().compareByContent(outFile, cmpFileName, DESTINATION_FOLDER));
     }
 
+    @Test
+    @LogMessages(messages = {@LogMessage(messageTemplate = IoLogMessageConstant.CLIP_ELEMENT)})
+    public void splitFloatWithoutOverflowRendererKeepsPositionedChildTest() throws IOException, InterruptedException {
+        String cmpFileName = SOURCE_FOLDER + "cmp_splitFloatWithoutOverflowRendererKeepsPositionedChild.pdf";
+        String outFile = DESTINATION_FOLDER + "splitFloatWithoutOverflowRendererKeepsPositionedChild.pdf";
+
+        try (PdfDocument pdfDoc = new PdfDocument(CompareTool.createTestPdfWriter(outFile));
+                Document doc = new Document(pdfDoc)) {
+            // The height is clipped by max-height, so overflowed floats are not processed and no overflow renderer
+            // is created, yet the float is still split. Positioned children must not cause an NPE in this case.
+            Div container = new Div();
+            container.setProperty(Property.MAX_HEIGHT, UnitValue.createPointValue(50));
+            // Relative position makes the container the anchor of the absolutely positioned child,
+            // so the child ends up in the container's positionedRenderers
+            container.setProperty(Property.POSITION, LayoutPosition.RELATIVE);
+
+            StringBuilder floatText = new StringBuilder();
+            for (int i = 0; i < 150; ++i) {
+                floatText.append("Float line ").append(i).append(". ");
+            }
+            Div floatingDiv = new Div().add(new Paragraph(floatText.toString()));
+            floatingDiv.setProperty(Property.FLOAT, FloatPropertyValue.LEFT);
+            floatingDiv.setWidth(100);
+
+            Div positioned = new Div().add(new Paragraph("PositionedMarker"));
+            positioned.setProperty(Property.POSITION, LayoutPosition.ABSOLUTE);
+            positioned.setProperty(Property.RIGHT, 6f);
+            positioned.setProperty(Property.TOP, 6f);
+
+            container.add(floatingDiv);
+            container.add(positioned);
+
+            doc.add(container);
+        }
+
+        Assertions.assertNull(new CompareTool().compareByContent(outFile, cmpFileName, DESTINATION_FOLDER));
+    }
+
     public static class WrongParentTreeDivRenderer extends DivRenderer {
         public WrongParentTreeDivRenderer(Div modelElement) {
             super(modelElement);

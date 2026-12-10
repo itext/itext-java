@@ -422,9 +422,7 @@ public abstract class BlockRenderer extends AbstractRenderer {
             splitRenderer = createSplitRenderer(layoutResult);
             splitRenderer.childRenderers = new ArrayList<>(childRenderers);
             replaceSplitRendererKidFloats(waitingFloatsSplitRenderers, splitRenderer);
-            if (overflowRenderer != null) {
-                handlePositionedRenderers(layoutResult, splitRenderer, overflowRenderer);
-            }
+            handlePositionedRenderers(layoutResult, splitRenderer, overflowRenderer);
 
             float usedHeight = occupiedArea.getBBox().getHeight();
             if (!includeFloatsInOccupiedArea) {
@@ -1196,9 +1194,12 @@ public abstract class BlockRenderer extends AbstractRenderer {
         // If the first fragment is actually NOTHING, then the overflow is the first placed fragment.
         // If POSITIONED_ELEMENT_OVERFLOWS property is set, follow this property instruction instead.
         if (!this.positionedRenderers.isEmpty()) {
-            if (layoutStatus == LayoutResult.NOTHING) {
+            if (layoutStatus == LayoutResult.FULL) {
+                splitRenderer.positionedRenderers = new ArrayList<>(this.positionedRenderers);
+            } else if (layoutStatus == LayoutResult.NOTHING) {
                 overflowRenderer.positionedRenderers = new ArrayList<>(this.positionedRenderers);
-            } else if (layoutStatus == LayoutResult.PARTIAL) {
+            } else {
+                // PARTIAL
                 splitRenderer.positionedRenderers = new ArrayList<>(this.positionedRenderers.size());
                 overflowRenderer.positionedRenderers = new ArrayList<>(this.positionedRenderers.size());
                 for (IRenderer positionedRenderer : this.positionedRenderers) {
@@ -1213,8 +1214,10 @@ public abstract class BlockRenderer extends AbstractRenderer {
                     }
                 }
             }
-            for (IRenderer positionedChild : overflowRenderer.positionedRenderers) {
-                positionedChild.setParent(overflowRenderer);
+            if (overflowRenderer != null) {
+                for (IRenderer positionedChild : overflowRenderer.positionedRenderers) {
+                    positionedChild.setParent(overflowRenderer);
+                }
             }
             for (IRenderer positionedChild : splitRenderer.positionedRenderers) {
                 positionedChild.setParent(splitRenderer);
