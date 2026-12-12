@@ -101,4 +101,56 @@ public class FootnoteTest extends ExtendedITextTest {
 
         Assertions.assertNull(new CompareTool().compareByContent(outFileName, cmpFileName, DESTINATION_FOLDER));
     }
+
+    @Test
+    public void footnoteReferencedOnlyInsideAnotherFootnoteTest() throws IOException, InterruptedException {
+        String fileName = "footnoteReferencedOnlyInsideAnotherFootnote";
+        String outFileName = DESTINATION_FOLDER + fileName + ".pdf";
+        String cmpFileName = SOURCE_FOLDER + "cmp_" + fileName + ".pdf";
+
+        try (PdfDocument pdfDoc = new PdfDocument(CompareTool.createTestPdfWriter(outFileName));
+             Document document = new Document(pdfDoc)) {
+
+            Footnote innerFootnote = new Footnote("Inner footnote referenced only from the outer footnote");
+            innerFootnote.setBorder(new SolidBorder(ColorConstants.BLUE, 1));
+            FootnoteAnchor innerAnchor = new FootnoteAnchor("[2]", innerFootnote);
+
+            Footnote outerFootnote = new Footnote(
+                    new Paragraph("Outer footnote with reference to inner one").add(innerAnchor));
+            outerFootnote.setBorder(new SolidBorder(ColorConstants.LIGHT_GRAY, 1));
+            FootnoteAnchor outerAnchor = new FootnoteAnchor("[1]", outerFootnote);
+
+            document.add(new Paragraph("Reference to outer footnote").add(outerAnchor));
+            document.add(new Paragraph(TestResourceUtil.getByronStanza()));
+        }
+
+        Assertions.assertNull(new CompareTool().compareByContent(outFileName, cmpFileName, DESTINATION_FOLDER));
+    }
+
+    @Test
+    public void innerFootnoteAlsoReferencedInTextTest() throws IOException, InterruptedException {
+        String fileName = "innerFootnoteAlsoReferencedInText";
+        String outFileName = DESTINATION_FOLDER + fileName + ".pdf";
+        String cmpFileName = SOURCE_FOLDER + "cmp_" + fileName + ".pdf";
+
+        try (PdfDocument pdfDoc = new PdfDocument(CompareTool.createTestPdfWriter(outFileName));
+             Document document = new Document(pdfDoc)) {
+
+            Footnote innerFootnote = new Footnote("Inner footnote referenced from the outer footnote and the text");
+            innerFootnote.setBorder(new SolidBorder(ColorConstants.BLUE, 1));
+            FootnoteAnchor innerAnchorInFootnote = new FootnoteAnchor("[2]", innerFootnote);
+            FootnoteAnchor innerAnchorInText = new FootnoteAnchor("[2]", innerFootnote);
+
+            Footnote outerFootnote = new Footnote(
+                    new Paragraph("Outer footnote with reference to inner one").add(innerAnchorInFootnote));
+            outerFootnote.setBorder(new SolidBorder(ColorConstants.LIGHT_GRAY, 1));
+            FootnoteAnchor outerAnchor = new FootnoteAnchor("[1]", outerFootnote);
+
+            document.add(new Paragraph("Reference to outer footnote").add(outerAnchor));
+            document.add(new Paragraph(TestResourceUtil.getByronStanza()));
+            document.add(new Paragraph("Reference to inner footnote directly from the text").add(innerAnchorInText));
+        }
+
+        Assertions.assertNull(new CompareTool().compareByContent(outFileName, cmpFileName, DESTINATION_FOLDER));
+    }
 }
