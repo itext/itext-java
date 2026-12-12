@@ -41,6 +41,9 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -346,6 +349,31 @@ public class XmlSignatureValidatorTest extends ExtendedITextTest {
                                     l -> ((X509Certificate) certificateChain[0]).getSubjectX500Principal())
                             .withCertificate(((X509Certificate) certificateChain[0]))
                     ));
+        }
+    }
+    @Test
+    public void dataInsideSignatureElementIsNotTrustedTest() throws CertificateException, IOException {
+        String chainName = SRC + "signing_cert_rsa.pem";
+        Certificate[] certificateChain = PemFileHelper.readFirstChain(chainName);
+        Certificate injectedCertificate = PemFileHelper.readFirstChain(SRC + "signing_cert_ecdsa.pem")[0];
+
+        TrustedCertificatesStore trustedStore = new TrustedCertificatesStore();
+        trustedStore.addGenerallyTrustedCertificates(Arrays.asList(certificateChain));
+        XmlSignatureValidator validator = new XmlSignatureValidator(trustedStore);
+
+        try (InputStream inputStream = FileUtil.getInputStreamForFile(SRC + "signedXmlWithDataInsideSignature.xml")) {
+            ValidationReport report = validator.validate(inputStream);
+            AssertValidationReport.assertThat(report, a -> a
+                    .hasStatus(ValidationResult.VALID)
+                    .hasNumberOfFailures(0)
+            );
+        }
+
+        try (InputStream inputStream = FileUtil.getInputStreamForFile(SRC + "signedXmlWithDataInsideSignature.xml")) {
+            List<Certificate> certificates = new XmlCertificateRetriever(
+                    new XmlCountryCertificateHandler(Collections.<String>emptySet())).getCertificates(inputStream);
+            Assertions.assertFalse(certificates.contains(injectedCertificate));
+            Assertions.assertTrue(certificates.isEmpty());
         }
     }
 }
