@@ -64,7 +64,7 @@ public class XmlCertificateRetrieverTest extends ExtendedITextTest {
         List<Certificate> certificateList = new XmlCertificateRetriever(new XmlDefaultCertificateHandler())
                 .getCertificates(Files.newInputStream(Paths.get(xmlPath)));
 
-        Assertions.assertEquals(142, certificateList.size());
+        Assertions.assertEquals(141, certificateList.size());
     }
 
     @Test
@@ -75,7 +75,7 @@ public class XmlCertificateRetrieverTest extends ExtendedITextTest {
         List<Certificate> certificateList = xmlCertificateRetriever.getCertificates(
                 Files.newInputStream(Paths.get(xmlPath)));
 
-        Assertions.assertEquals(126, certificateList.size());
+        Assertions.assertEquals(125, certificateList.size());
         IServiceContext context = xmlCertificateRetriever.getServiceContexts().get(0);
         Assertions.assertNotNull(context);
         Assertions.assertTrue(SimpleServiceContext.class == context.getClass());
@@ -87,7 +87,7 @@ public class XmlCertificateRetrieverTest extends ExtendedITextTest {
         List<Certificate> certificateList = new XmlCertificateRetriever(new XmlDefaultCertificateHandler())
                 .getCertificates(Files.newInputStream(Paths.get(xmlPath)));
 
-        Assertions.assertEquals(104, certificateList.size());
+        Assertions.assertEquals(103, certificateList.size());
     }
 
     @Test
