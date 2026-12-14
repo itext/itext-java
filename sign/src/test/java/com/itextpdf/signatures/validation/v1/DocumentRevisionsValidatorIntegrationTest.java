@@ -25,6 +25,7 @@ package com.itextpdf.signatures.validation.v1;
 import com.itextpdf.bouncycastleconnector.BouncyCastleFactoryCreator;
 import com.itextpdf.commons.bouncycastle.IBouncyCastleFactory;
 import com.itextpdf.commons.utils.MessageFormatUtil;
+import com.itextpdf.forms.logs.FormsLogMessageConstants;
 import com.itextpdf.kernel.pdf.PdfDictionary;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfName;
@@ -45,6 +46,8 @@ import com.itextpdf.signatures.validation.v1.report.ReportItem.ReportItemStatus;
 import com.itextpdf.signatures.validation.v1.report.ValidationReport;
 import com.itextpdf.signatures.validation.v1.report.ValidationReport.ValidationResult;
 import com.itextpdf.test.ExtendedITextTest;
+import com.itextpdf.test.annotations.LogMessage;
+import com.itextpdf.test.annotations.LogMessages;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -559,6 +562,272 @@ public class DocumentRevisionsValidatorIntegrationTest extends ExtendedITextTest
         }
     }
 
+    @Test
+    public void twoSignaturesWithAppearancesTest() throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(true);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "simpleTaggedDoc.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(1)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.TOO_MANY_SIGNATURES_WITH_APPEARANCES)
+                            .withStatus(ReportItemStatus.INVALID)));
+        }
+    }
+
+    @Test
+    public void twoSignaturesWith1AppearanceTest() throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(true);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "2signatures1Appearance.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID)
+                    .hasNumberOfFailures(0));
+        }
+    }
+
+    @ParameterizedTest(name = "Continue validation after failure: {0}")
+    @MethodSource("createParameters")
+    public void continueAfterStrictModeValidationFailureTest(boolean continueValidationAfterFail) throws IOException {
+        setUp(continueValidationAfterFail);
+        builder.getProperties().setStrictDocumentRevisionsValidation(true);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "taggedDocRemoveStructTreeElement.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (continueValidationAfterFail) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(2)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.TOO_MANY_SIGNATURES_WITH_APPEARANCES)
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.STRUCT_TREE_ROOT_MODIFIED)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(1)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.TOO_MANY_SIGNATURES_WITH_APPEARANCES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceModifiedLevel2Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedLevel2.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(2)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceModifiedLevel3Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedLevel3.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(2)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceModifiedSplitFieldLevel2Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedSplitFieldLevel2.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(3)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.ANNOTATIONS_MODIFIED)
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceModifiedSplitFieldLevel3Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedSplitFieldLevel3.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(3)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.STRICT_ANNOTATIONS_MODIFIED)
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
+    @Test
+    public void signatureAppearanceModifiedForSigningLevel2Test() throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(true);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedForSigningLevel2.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+        }
+    }
+
+    @Test
+    public void signatureAppearanceModifiedForSigningLevel3Test() throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(true);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceModifiedForSigningLevel3.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceAddedAsKidLevel2Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceAddedAsKidLevel2.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            // We do not allow adding a new annotation as a kid of an existing signature field even in not strict mode.
+            // Though Acrobat allows.
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(3)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.ANNOTATIONS_MODIFIED)
+                            .withStatus(ReportItemStatus.INVALID))
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                    "Signature1"))
+                            .withStatus(ReportItemStatus.INVALID))
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                            .withStatus(ReportItemStatus.INVALID)));
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceAddedAsKidLevel3Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceAddedAsKidLevel3.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(3)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.STRICT_ANNOTATIONS_MODIFIED)
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "Strict validation mode: {0}")
+    @MethodSource("createParameters")
+    public void signatureAppearanceAddedAsKidToMergedFieldLevel3Test(boolean strictDocumentRevisionsValidation) throws IOException {
+        setUp(false);
+        builder.getProperties().setStrictDocumentRevisionsValidation(strictDocumentRevisionsValidation);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "signatureAppearanceAddedAsKidToMergedFieldLevel3.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            if (strictDocumentRevisionsValidation) {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                        .hasNumberOfFailures(2)
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(MessageFormatUtil.format(DocumentRevisionsValidator.FIELD_REMOVED,
+                                        "Signature1"))
+                                .withStatus(ReportItemStatus.INVALID))
+                        .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                                .withMessage(DocumentRevisionsValidator.NOT_ALLOWED_ACROFORM_CHANGES)
+                                .withStatus(ReportItemStatus.INVALID)));
+            } else {
+                AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+            }
+        }
+    }
+
     @ParameterizedTest(name = "Continue validation after failure: {0}")
     @MethodSource("createParameters")
     public void simpleTaggedDocTest(boolean continueValidationAfterFail) throws IOException {
@@ -830,6 +1099,90 @@ public class DocumentRevisionsValidatorIntegrationTest extends ExtendedITextTest
             ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
 
             AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+        }
+    }
+
+    @Test
+    public void fieldLockParentInheritedValueChangedTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "fieldLockParentInheritedValueChanged.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(1).hasNumberOfLogs(1)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.FIELD_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.LOCKED_FIELD_MODIFIED, i -> "group.child")
+                            .withStatus(ReportItemStatus.INVALID)));
+        }
+    }
+
+    @Test
+    public void fieldLockParentDAChangedTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "fieldLockParentDAChanged.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(1).hasNumberOfLogs(1)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.FIELD_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.LOCKED_FIELD_MODIFIED, i -> "group.child")
+                            .withStatus(ReportItemStatus.INVALID)));
+        }
+    }
+
+    @Test
+    @LogMessages(messages = @LogMessage(
+            messageTemplate = FormsLogMessageConstants.FORM_FIELD_HAS_CYCLED_PARENT_STRUCTURE, count = 3))
+    public void parentRecursionTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(new PdfReader(SOURCE_FOLDER + "parentRecursion.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID));
+        }
+    }
+
+    @Test
+    public void linearizedMainRevisionSignedTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "linearizedMainRevisionSigned.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.VALID)
+                    .hasNumberOfFailures(0).hasNumberOfLogs(0));
+        }
+    }
+
+    @Test
+    public void hiddenSignatureInFakeLinearizedRevisionTest() throws IOException {
+        setUp(false);
+        try (PdfDocument document = new PdfDocument(
+                new PdfReader(SOURCE_FOLDER + "hiddenSignatureInFakeLinearizedRevision.pdf"))) {
+            DocumentRevisionsValidator validator = builder.buildDocumentRevisionsValidator();
+            ValidationReport report = validator.validateAllDocumentRevisions(validationContext, document);
+
+            // The idea of this test is to check that the validator does not merge revisions when the signature is
+            // in the first page linearized revision but absent in its xref table. It does not merge.
+            // But later iText is not able to read the first page revision and throws an exception
+            // (REVISIONS_READING_EXCEPTION). So that the validator can't determine the revision of the signature
+            // instead of reporting PAGE_MODIFIED.
+            // If the validator merged revisions, it would report only SIGNATURE_REVISION_NOT_FOUND
+            // and not REVISIONS_READING_EXCEPTION.
+            AssertValidationReport.assertThat(report, a -> a.hasStatus(ValidationResult.INVALID)
+                    .hasNumberOfFailures(2).hasNumberOfLogs(2)
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.REVISIONS_READING_EXCEPTION)
+                            .withStatus(ReportItemStatus.INDETERMINATE))
+                    .hasLogItem(l -> l.withCheckName(DocumentRevisionsValidator.DOC_MDP_CHECK)
+                            .withMessage(DocumentRevisionsValidator.SIGNATURE_REVISION_NOT_FOUND)
+                            .withStatus(ReportItemStatus.INVALID)));
         }
     }
 }

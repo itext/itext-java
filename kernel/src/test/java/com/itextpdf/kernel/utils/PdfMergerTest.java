@@ -32,18 +32,18 @@ import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.test.ExtendedITextTest;
 import com.itextpdf.test.annotations.LogMessage;
 import com.itextpdf.test.annotations.LogMessages;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.xml.sax.SAXException;
 
+import javax.xml.parsers.ParserConfigurationException;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import javax.xml.parsers.ParserConfigurationException;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Tag;
-import org.xml.sax.SAXException;
 
 @Tag("IntegrationTest")
 public class PdfMergerTest extends ExtendedITextTest {
@@ -113,7 +113,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         String resultFile = destinationFolder + "resultFileWithoutStackOverflow.pdf";
         try (PdfDocument pdfDocument1 = new PdfDocument(new PdfReader(filename2));
              PdfDocument pdfDocument2 = new PdfDocument(new PdfReader(filename1),
-                        CompareTool.createTestPdfWriter(resultFile).setSmartMode(true));) {
+                     CompareTool.createTestPdfWriter(resultFile).setSmartMode(true));) {
             PdfMerger merger = new PdfMerger(pdfDocument2);
             merger.merge(pdfDocument1, 1, pdfDocument1.getNumberOfPages());
         }
@@ -160,6 +160,22 @@ public class PdfMergerTest extends ExtendedITextTest {
         merger.merge(pdfDoc, 1, 1).merge(pdfDoc1, 1, 1).merge(pdfDoc2, 1, 1).close();
 
         Assertions.assertNull(new CompareTool().compareByContent(resultFile, sourceFolder + "cmp_mergedResult02.pdf", destinationFolder, "diff_"));
+    }
+
+    @Test
+    public void mergeDocumentWithCycleReferenceInFormFieldTest() throws IOException, InterruptedException {
+        String filename1 = sourceFolder + "doc1.pdf";
+        String filename2 = sourceFolder + "pdfWithCycleRefInFormField.pdf";
+        String resultFile = destinationFolder + "pdfWithCycleRefInFormField.pdf";
+        try (PdfDocument pdfDocument1 = new PdfDocument(new PdfReader(filename2));
+             PdfDocument pdfDocument2 = new PdfDocument(new PdfReader(filename1),
+                     CompareTool.createTestPdfWriter(resultFile).setSmartMode(true));) {
+            PdfMerger merger = new PdfMerger(pdfDocument2);
+            merger.merge(pdfDocument1, 1, pdfDocument1.getNumberOfPages());
+        }
+        Assertions.assertNull(
+                new CompareTool().compareByContent(resultFile, sourceFolder + "cmp_pdfWithCycleRefInFormField.pdf",
+                        destinationFolder, "diff_"));
     }
 
     @Test
@@ -329,7 +345,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         PdfDocument sourceDoc = new PdfDocument(new PdfReader(sourceFilename));
 
         PdfDocument firstPageDoc = new PdfDocument(new PdfWriter(firstPageFilename));
-        PdfMerger mergerFirstPage =  new PdfMerger(firstPageDoc);
+        PdfMerger mergerFirstPage = new PdfMerger(firstPageDoc);
         mergerFirstPage.merge(sourceDoc, 1, 1);
         mergerFirstPage.close();
 
@@ -380,7 +396,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         String pdfAcro1 = sourceFolder + "pdfSource1.pdf";
         String pdfAcro2 = sourceFolder + "pdfSource2.pdf";
         String outFileName = destinationFolder + "mergeWithAcroFormsTest.pdf";
-        String cmpFileName= sourceFolder + "cmp_mergeWithAcroFormsTest.pdf";
+        String cmpFileName = sourceFolder + "cmp_mergeWithAcroFormsTest.pdf";
 
         List<File> sources = new ArrayList<File>();
         sources.add(new File(pdfAcro1));
@@ -395,8 +411,8 @@ public class PdfMergerTest extends ExtendedITextTest {
             @LogMessage(messageTemplate = IoLogMessageConstant.DOCUMENT_HAS_CONFLICTING_OCG_NAMES, count = 3)
     })
     public void mergePdfWithOCGTest() throws IOException, InterruptedException {
-        String pdfWithOCG1 = sourceFolder  + "sourceOCG1.pdf";
-        String pdfWithOCG2 = sourceFolder  + "sourceOCG2.pdf";
+        String pdfWithOCG1 = sourceFolder + "sourceOCG1.pdf";
+        String pdfWithOCG2 = sourceFolder + "sourceOCG2.pdf";
         String outPdf = destinationFolder + "mergePdfWithOCGTest.pdf";
         String cmpPdf = sourceFolder + "cmp_mergePdfWithOCGTest.pdf";
 
@@ -415,8 +431,8 @@ public class PdfMergerTest extends ExtendedITextTest {
             @LogMessage(messageTemplate = IoLogMessageConstant.DOCUMENT_HAS_CONFLICTING_OCG_NAMES)
     })
     public void mergePdfWithComplexOCGTest() throws IOException, InterruptedException {
-        String pdfWithOCG1 = sourceFolder  + "sourceOCG1.pdf";
-        String pdfWithOCG2 = sourceFolder  + "pdfWithComplexOCG.pdf";
+        String pdfWithOCG1 = sourceFolder + "sourceOCG1.pdf";
+        String pdfWithOCG2 = sourceFolder + "pdfWithComplexOCG.pdf";
         String outPdf = destinationFolder + "mergePdfWithComplexOCGTest.pdf";
         String cmpPdf = sourceFolder + "cmp_mergePdfWithComplexOCGTest.pdf";
 
@@ -433,8 +449,8 @@ public class PdfMergerTest extends ExtendedITextTest {
             @LogMessage(messageTemplate = IoLogMessageConstant.DOCUMENT_HAS_CONFLICTING_OCG_NAMES)
     })
     public void mergeTwoPagePdfWithComplexOCGTest() throws IOException, InterruptedException {
-        String pdfWithOCG1 = sourceFolder  + "sourceOCG1.pdf";
-        String pdfWithOCG2 = sourceFolder  + "twoPagePdfWithComplexOCGTest.pdf";
+        String pdfWithOCG1 = sourceFolder + "sourceOCG1.pdf";
+        String pdfWithOCG2 = sourceFolder + "twoPagePdfWithComplexOCGTest.pdf";
         String outPdf = destinationFolder + "mergeTwoPagePdfWithComplexOCGTest.pdf";
         String cmpPdf = sourceFolder + "cmp_mergeTwoPagePdfWithComplexOCGTest.pdf";
 
@@ -445,7 +461,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         sources.add(new File(pdfWithOCG2));
 
         // The test verifies that are copying only those OCGs and properties that are used on the copied pages
-        for(File source : sources){
+        for (File source : sources) {
             PdfDocument sourcePdf = new PdfDocument(new PdfReader(source));
             merger.merge(sourcePdf, 1, 1).setCloseSourceDocuments(true);
             sourcePdf.close();
@@ -458,7 +474,7 @@ public class PdfMergerTest extends ExtendedITextTest {
 
     @Test
     public void mergePdfWithComplexOCGTwiceTest() throws IOException, InterruptedException {
-        String pdfWithOCG = sourceFolder  + "pdfWithComplexOCG.pdf";
+        String pdfWithOCG = sourceFolder + "pdfWithComplexOCG.pdf";
         String outPdf = destinationFolder + "mergePdfWithComplexOCGTwiceTest.pdf";
         String cmpPdf = sourceFolder + "cmp_mergePdfWithComplexOCGTwiceTest.pdf";
 
@@ -479,11 +495,11 @@ public class PdfMergerTest extends ExtendedITextTest {
     public void stackOverflowErrorCycleReferenceOcgMergeTest() throws IOException, InterruptedException {
         String outPdf = destinationFolder + "cycleReferenceMerged.pdf";
         String cmpPdf = sourceFolder + "cmp_stackOverflowErrorCycleReferenceOcrMerge.pdf";
-        
+
         PdfDocument pdfWithOCG = new PdfDocument(new PdfReader(sourceFolder + "sourceOCG1.pdf"),
                 CompareTool.createTestPdfWriter(outPdf));
         PdfDocument pdfWithOCGToMerge = new PdfDocument
-                (new PdfReader( sourceFolder + "stackOverflowErrorCycleReferenceOcgMerge.pdf")); // problem file
+                (new PdfReader(sourceFolder + "stackOverflowErrorCycleReferenceOcgMerge.pdf")); // problem file
         PdfMerger merger = new PdfMerger(pdfWithOCG);
         merger.merge(pdfWithOCGToMerge, 1, pdfWithOCGToMerge.getNumberOfPages());
         pdfWithOCGToMerge.close();
@@ -541,8 +557,8 @@ public class PdfMergerTest extends ExtendedITextTest {
         String cmpDocument = sourceFolder + "cmp_mergeOutlinesWithColorProperty.pdf";
         String mergedPdf = destinationFolder + "mergeOutlinesWithColorProperty.pdf";
         try (PdfDocument merged = new PdfDocument(CompareTool.createTestPdfWriter(mergedPdf));
-                PdfDocument fileA = new PdfDocument(new PdfReader(firstDocument));
-                PdfDocument fileB = new PdfDocument(new PdfReader(secondDocument))) {
+             PdfDocument fileA = new PdfDocument(new PdfReader(firstDocument));
+             PdfDocument fileB = new PdfDocument(new PdfReader(secondDocument))) {
             PdfMerger merger = new PdfMerger(merged, false, true);
 
             merger.merge(fileA, 1, fileA.getNumberOfPages());
@@ -562,8 +578,8 @@ public class PdfMergerTest extends ExtendedITextTest {
         String mergedPdf = destinationFolder + "mergeOutlineWithStyleProperty.pdf";
 
         try (PdfDocument documentA = new PdfDocument(new PdfReader(firstDocument));
-                PdfDocument documentB = new PdfDocument(new PdfReader(secondDocument));
-                PdfDocument merged = new PdfDocument(CompareTool.createTestPdfWriter(mergedPdf))) {
+             PdfDocument documentB = new PdfDocument(new PdfReader(secondDocument));
+             PdfDocument merged = new PdfDocument(CompareTool.createTestPdfWriter(mergedPdf))) {
             PdfMerger merger = new PdfMerger(merged, false, true);
 
             merger.merge(documentA, 1, documentA.getNumberOfPages());
@@ -582,8 +598,8 @@ public class PdfMergerTest extends ExtendedITextTest {
         String mergedDocument = destinationFolder + "mergeDocumentsWithOutlines.pdf";
 
         try (PdfDocument documentA = new PdfDocument(new PdfReader(firstPdfDocument));
-                PdfDocument documentB = new PdfDocument(new PdfReader(secondPdfDocument));
-                PdfDocument mergedPdf = new PdfDocument(CompareTool.createTestPdfWriter(mergedDocument))) {
+             PdfDocument documentB = new PdfDocument(new PdfReader(secondPdfDocument));
+             PdfDocument mergedPdf = new PdfDocument(CompareTool.createTestPdfWriter(mergedDocument))) {
             PdfMerger merger = new PdfMerger(mergedPdf, false, true);
             merger.merge(documentA, 1, documentA.getNumberOfPages());
             merger.merge(documentB, 1, documentB.getNumberOfPages());
@@ -910,7 +926,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         PdfDocument mergedDoc = new PdfDocument(new PdfWriter(destination));
         mergedDoc.getWriter().setSmartMode(smartMode);
         PdfMerger merger = new PdfMerger(mergedDoc);
-        for (File source: sources) {
+        for (File source : sources) {
             PdfDocument sourcePdf = new PdfDocument(new PdfReader(source));
             merger.merge(sourcePdf, 1, sourcePdf.getNumberOfPages()).setCloseSourceDocuments(true);
             sourcePdf.close();
@@ -924,7 +940,7 @@ public class PdfMergerTest extends ExtendedITextTest {
         PdfDocument mergedDoc = new PdfDocument(CompareTool.createTestPdfWriter(destination));
         mergedDoc.getWriter().setSmartMode(smartMode);
         PdfMerger merger = new PdfMerger(mergedDoc, properties);
-        for (File source: sources) {
+        for (File source : sources) {
             PdfDocument sourcePdf = new PdfDocument(new PdfReader(source));
             merger.merge(sourcePdf, 1, sourcePdf.getNumberOfPages()).setCloseSourceDocuments(true);
             sourcePdf.close();

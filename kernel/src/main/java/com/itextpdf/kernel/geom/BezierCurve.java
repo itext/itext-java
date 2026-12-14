@@ -22,6 +22,9 @@
  */
 package com.itextpdf.kernel.geom;
 
+import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
+import com.itextpdf.kernel.exceptions.PdfException;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,8 +44,8 @@ public class BezierCurve implements IShape {
      * through both (x2, y2) and (x3, y3) nor (x1, y1) = (x4, y4) we
      * use the square of the sum of the distances mentioned below in
      * compare to this field as the criterion of good approximation.
-     *     1. The distance between the line and (x2, y2)
-     *     2. The distance between the line and (x3, y3)
+     * 1. The distance between the line and (x2, y2)
+     * 2. The distance between the line and (x3, y3)
      */
     public static double distanceToleranceSquare = 0.025D;
 
@@ -72,6 +75,7 @@ public class BezierCurve implements IShape {
     /**
      * {@inheritDoc}
      */
+    @Override
     public List<Point> getBasePoints() {
         return controlPoints;
     }
@@ -82,24 +86,63 @@ public class BezierCurve implements IShape {
      * {@link #distanceToleranceManhattan}.
      *
      * @return {@link java.util.List} containing points of piecewise linear approximation
-     *         for this bezier curve.
+     * for this bezier curve.
      */
     public List<Point> getPiecewiseLinearApproximation() {
+        return getPiecewiseLinearApproximation(curveCollinearityEpsilon, distanceToleranceSquare,
+                distanceToleranceManhattan);
+    }
+
+    /**
+     * You can adjust precision of the approximation by varying the following
+     * parameters: {@link #curveCollinearityEpsilon}, {@link #distanceToleranceSquare},
+     * {@link #distanceToleranceManhattan}.
+     *
+     * @param curveCollinearityEpsilon   Epsilon for curve collinearity.
+     * @param distanceToleranceSquare    Distance tolerance square.
+     * @param distanceToleranceManhattan Distance tolerance Manhattan.
+     *
+     * @return {@link java.util.List} containing points of piecewise linear approximation
+     * for this bezier curve.
+     */
+    public List<Point> getPiecewiseLinearApproximation(
+            double curveCollinearityEpsilon,
+            double distanceToleranceSquare,
+            double distanceToleranceManhattan
+    ) {
+        if (!isValidTolerance(curveCollinearityEpsilon) || !isValidTolerance(distanceToleranceSquare)
+                || !isValidTolerance(distanceToleranceManhattan)) {
+            throw new PdfException(KernelExceptionMessageConstant.BEZIER_CURVE_TOLERANCE_IS_NOT_VALID);
+        }
+
         List<Point> points = new ArrayList<>();
         points.add(controlPoints.get(0));
 
         recursiveApproximation(controlPoints.get(0).getX(), controlPoints.get(0).getY(),
                 controlPoints.get(1).getX(), controlPoints.get(1).getY(),
                 controlPoints.get(2).getX(), controlPoints.get(2).getY(),
-                controlPoints.get(3).getX(), controlPoints.get(3).getY(), points);
+                controlPoints.get(3).getX(), controlPoints.get(3).getY(), points, curveCollinearityEpsilon,
+                distanceToleranceSquare, distanceToleranceManhattan);
 
         points.add(controlPoints.get(controlPoints.size() - 1));
         return points;
     }
 
+    private static boolean isValidTolerance(double tolerance) {
+        return Double.isFinite(tolerance) && tolerance >= 0;
+    }
+
     // Based on the De Casteljau's algorithm
-    private void recursiveApproximation(double x1, double y1, double x2, double y2,
-                                        double x3, double y3, double x4, double y4, List<Point> points) {
+    private static void recursiveApproximation(double x1, double y1, double x2, double y2,
+            double x3, double y3, double x4, double y4, List<Point> points,
+            double curveCollinearityEpsilon, double distanceToleranceSquare, double distanceToleranceManhattan) {
+        // Infinite or NaN coordinates never satisfy the termination criteria, which leads to a StackOverflowError.
+        if (!Double.isFinite(x1) || !Double.isFinite(y1) || !Double.isFinite(x2) || !Double.isFinite(y2)
+                || !Double.isFinite(x3) || !Double.isFinite(y3) || !Double.isFinite(x4)
+                || !Double.isFinite(y4)) {
+            throw new PdfException(KernelExceptionMessageConstant.BEZIER_CURVE_CONTROL_POINT_IS_NOT_FINITE);
+        }
+
         // Subdivision using the De Casteljau's algorithm (t = 0.5)
         double x12 = (x1 + x2) / 2;
         double y12 = (y1 + y2) / 2;
@@ -142,7 +185,9 @@ public class BezierCurve implements IShape {
             }
         }
 
-        recursiveApproximation(x1, y1, x12, y12, x123, y123, x1234, y1234, points);
-        recursiveApproximation(x1234, y1234, x234, y234, x34, y34, x4, y4, points);
+        recursiveApproximation(x1, y1, x12, y12, x123, y123, x1234, y1234, points,
+                curveCollinearityEpsilon, distanceToleranceSquare, distanceToleranceManhattan);
+        recursiveApproximation(x1234, y1234, x234, y234, x34, y34, x4, y4, points,
+                curveCollinearityEpsilon, distanceToleranceSquare, distanceToleranceManhattan);
     }
 }

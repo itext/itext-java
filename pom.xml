@@ -4,7 +4,7 @@
 
   <groupId>com.itextpdf</groupId>
   <artifactId>root</artifactId>
-  <version>8.0.6</version>
+  <version>8.0.7</version>
   <packaging>pom</packaging>
 
   <name>iText</name>
@@ -84,7 +84,7 @@
 
   <properties>
     <argLine>-Xmx1024m</argLine>
-    <bouncycastle.version>1.86</bouncycastle.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
     <bouncycastleintegrationtests>com.itextpdf.test.annotations.type.BouncyCastleIntegrationTest</bouncycastleintegrationtests>
     <bouncycastleunittests>com.itextpdf.test.annotations.type.BouncyCastleUnitTest</bouncycastleunittests>
     <dependencyCheck.version>7.0.0</dependencyCheck.version>
@@ -495,12 +495,6 @@
                   <exclude>com.itextpdf.signatures.validation.v1.DocumentRevisionsValidator</exclude>
                   <exclude>com.itextpdf.signatures.validation.v1.SignatureValidator</exclude>
                   <exclude>com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant</exclude>
-                  // TODO DEVSIX-8439 remove pdftest classes after 8.0.6 release
-                  <exclude>com.itextpdf.test.ExtendedITextTest</exclude>
-                  <exclude>com.itextpdf.test.ITextTest</exclude>
-                  <exclude>com.itextpdf.test.LogListener</exclude>
-                  <exclude>com.itextpdf.test.runners.RetryOnFailure</exclude>
-                  <exclude>com.itextpdf.test.runners.RetryRunner</exclude>
                   <!--
                    Temporary exclude to be able to cleanup code.
                    This class is not intended to be used by our users directly.

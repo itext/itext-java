@@ -91,6 +91,9 @@ public final class IoLogMessageConstant {
 
     public static final String CLIP_ELEMENT = "Element content was clipped because some height properties are set.";
 
+    public static final String CMAP_RANGE_IS_TOO_LARGE = "Invalid CMap range: it covers {0} character codes, " +
+            "but a single range bigger than {1} is not supported.";
+
     public static final String COLLECTION_DICTIONARY_ALREADY_EXISTS_IT_WILL_BE_MODIFIED =
             "Collection dictionary already exists. It will be modified.";
 
