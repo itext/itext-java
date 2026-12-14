@@ -58,6 +58,8 @@ public final class IoExceptionMessageConstant {
             "CCITT compression type must be CCITTG4, CCITTG3_1D or CCITTG3_2D.";
     public static final String CHARACTER_CODE_EXCEPTION = "Character code exception.";
     public static final String CMAP_TABLE_MERGING_IS_NOT_SUPPORTED = "cmap table merging isn't supported.";
+    public static final String CMAP_RANGE_CODE_LENGTH_MISMATCH = "Invalid CMap range: the start and end codes must " +
+            "not be empty and must have the same length in bytes, but they are {0} and {1} bytes long.";
     public static final String CMAP_WAS_NOT_FOUND = "The CMap {0} was not found.";
     @Deprecated
     public static final String COLOR_DEPTH_IS_NOT_SUPPORTED = "The color depth {0} is not supported.";
@@ -190,4 +192,26 @@ public final class IoExceptionMessageConstant {
             "be less than zero.";
 
     public static final String INVALID_HTTP_RESPONSE = "Invalid http response {0}.";
+    public static final String REDIRECT_ITERATION_LIMIT_REACHED = "Redirection limit {0} reached for url {1}.";
+    public static final String MISSING_REDIRECT_LOCATION =
+            "A redirect status was received but no location header is available for url {0}";
+    public static final String PROTOCOL_CHANGE_NOT_ALLOWED_REDIRECTION =
+            "Protocol change from {0} to {1} is not allowed during redirection. "
+            + "The resource will not be retrieved.";
+    public static final String REDIRECT_FILTER_FAILED =
+            "Redirecting from {0} to {1} is not allowed during redirection. "
+                    + "The resource will not be retrieved.";
+    public static final String THE_MAXIMUM_NUMBER_OF_REDIRECTS_MUST_BE_GREATER_THAN_0 =
+            "The maximum number of redirects must be greater than 0";
+    public static final String READ_TIMEOUT_MUST_BE_GREATER_THAN_OR_EQUAL_TO_0 =
+            "Read timeout must be greater than or equal to 0";
+    public static final String CONNECT_TIMEOUT_MUST_BE_GREATER_THAN_OR_EQUAL_TO_0 =
+            "Connect timeout must be greater than or equal to 0";
+
+    public static final String UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT =
+            "Unable to retrieve resource with given URL ({0}) and resource size byte limit ({1}).";
+
+    public static final String RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT =
+            "Resource with given URL ({0}) was filtered out.";
+
 }

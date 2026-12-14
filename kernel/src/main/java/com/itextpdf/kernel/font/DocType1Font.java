@@ -29,6 +29,7 @@ import com.itextpdf.io.font.FontEncoding;
 import com.itextpdf.io.font.FontProgramFactory;
 import com.itextpdf.io.font.Type1Font;
 import com.itextpdf.io.font.cmap.CMapToUnicode;
+import com.itextpdf.io.font.constants.StandardFonts;
 import com.itextpdf.io.font.otf.Glyph;
 import com.itextpdf.kernel.pdf.PdfArray;
 import com.itextpdf.kernel.pdf.PdfDictionary;
@@ -55,6 +56,7 @@ class DocType1Font extends Type1Font implements IDocFontProgram {
             CMapToUnicode toUnicode) {
         final String baseFont = getBaseFont(fontDictionary);
         if (!fontDictionary.containsKey(PdfName.FontDescriptor)) {
+            // Only standard fonts are resolved by name, see getType1Font
             final Type1Font type1StdFont = getType1Font(baseFont, fontEncoding);
             if (type1StdFont != null) {
                 return type1StdFont;
@@ -109,6 +111,9 @@ class DocType1Font extends Type1Font implements IDocFontProgram {
     }
 
     static Type1Font getType1Font(String baseFont, FontEncoding fontEncoding) {
+        if (!StandardFonts.isStandardFont(baseFont)) {
+            return null;
+        }
         try {
             return (Type1Font) FontProgramFactory.createType1Font(baseFont, fontEncoding, true);
         } catch (Exception e) {

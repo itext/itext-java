@@ -22,11 +22,6 @@
  */
 package com.itextpdf.signatures.validation;
 
-import java.time.Duration;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.function.Consumer;
-
 import com.itextpdf.signatures.ICrlClient;
 import com.itextpdf.signatures.IOcspClient;
 import com.itextpdf.signatures.validation.context.CertificateSource;
@@ -43,9 +38,13 @@ import com.itextpdf.signatures.validation.extensions.KeyUsage;
 import com.itextpdf.signatures.validation.extensions.KeyUsageExtension;
 import com.itextpdf.signatures.validation.report.ValidationReport.ValidationResult;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -53,6 +52,7 @@ import java.util.function.Function;
  */
 public class SignatureValidationProperties {
     public static final boolean DEFAULT_CONTINUE_AFTER_FAILURE = true;
+    public static final boolean DEFAULT_STRICT_DOCUMENT_REVISIONS_VALIDATION = false;
     public static final Duration DEFAULT_FRESHNESS_PRESENT_CRL = Duration.ofDays(30);
     public static final Duration DEFAULT_FRESHNESS_PRESENT_OCSP = Duration.ofDays(30);
     public static final Duration DEFAULT_FRESHNESS_HISTORICAL = Duration.ofMinutes(1);
@@ -67,6 +67,7 @@ public class SignatureValidationProperties {
      */
     public SignatureValidationProperties() {
         setContinueAfterFailure(ValidatorContexts.all(), CertificateSources.all(), DEFAULT_CONTINUE_AFTER_FAILURE);
+        setStrictDocumentRevisionsValidation(DEFAULT_STRICT_DOCUMENT_REVISIONS_VALIDATION);
         setRevocationOnlineFetching(ValidatorContexts.all(), CertificateSources.all(), TimeBasedContexts.all(),
                 DEFAULT_ONLINE_FETCHING);
 
@@ -158,6 +159,35 @@ public class SignatureValidationProperties {
             CertificateSources certificateSources, boolean value) {
         setParameterValueFor(validatorContexts.getSet(), certificateSources.getSet(), TimeBasedContexts.all().getSet(),
                 p -> p.setContinueAfterFailure(value));
+        return this;
+    }
+
+    /**
+     * Returns the strict document revisions validation setting for the provided context or the default context.
+     *
+     * @param validationContext the context for which to retrieve the strict document revisions validation setting
+     *
+     * @return the strict document revisions validation setting for the provided context or the default context
+     */
+    public boolean getStrictDocumentRevisionsValidation(ValidationContext validationContext) {
+        return this.<Boolean>getParametersValueFor(validationContext.getValidatorContext(),
+                validationContext.getCertificateSource(), validationContext.getTimeBasedContext(),
+                p -> p.getStrictDocumentRevisionsValidation());
+    }
+
+    /**
+     * Sets the strict document revisions validation setting for the provided context.
+     * <p>
+     * When enabled, document revisions validation forbids more than one signature with an appearance stream and
+     * also treats signature appearance stream modifications as invalid in the document revision checks.
+     *
+     * @param value the strict document revisions validation setting
+     *
+     * @return this same {@link SignatureValidationProperties} instance.
+     */
+    public final SignatureValidationProperties setStrictDocumentRevisionsValidation(boolean value) {
+        setParameterValueFor(ValidatorContexts.all().getSet(), CertificateSources.all().getSet(), TimeBasedContexts.all().getSet(),
+                p -> p.setStrictDocumentRevisionsValidation(value));
         return this;
     }
 
@@ -360,42 +390,51 @@ public class SignatureValidationProperties {
     static class ContextProperties {
         private Duration freshness;
         private Boolean continueAfterFailure;
+        private Boolean strictDocumentRevisionsValidation;
         private OnlineFetching onlineFetching;
         private List<CertificateExtension> requiredExtensions;
 
-        public ContextProperties() {
+        ContextProperties() {
             // Empty constructor.
         }
 
-        public Boolean getContinueAfterFailure() {
+        Boolean getContinueAfterFailure() {
             return continueAfterFailure;
         }
 
-        public void setContinueAfterFailure(Boolean continueAfterFailure) {
+        void setContinueAfterFailure(Boolean continueAfterFailure) {
             this.continueAfterFailure = continueAfterFailure;
         }
 
-        public Duration getFreshness() {
+        Boolean getStrictDocumentRevisionsValidation() {
+            return strictDocumentRevisionsValidation;
+        }
+
+        void setStrictDocumentRevisionsValidation(Boolean strictDocumentRevisionsValidation) {
+            this.strictDocumentRevisionsValidation = strictDocumentRevisionsValidation;
+        }
+
+        Duration getFreshness() {
             return freshness;
         }
 
-        public void setFreshness(Duration value) {
+        void setFreshness(Duration value) {
             freshness = value;
         }
 
-        public OnlineFetching getOnlineFetching() {
+        OnlineFetching getOnlineFetching() {
             return onlineFetching;
         }
 
-        public void setOnlineFetching(OnlineFetching onlineFetching) {
+        void setOnlineFetching(OnlineFetching onlineFetching) {
             this.onlineFetching = onlineFetching;
         }
 
-        public List<CertificateExtension> getRequiredExtensions() {
+        List<CertificateExtension> getRequiredExtensions() {
             return requiredExtensions;
         }
 
-        public void setRequiredExtensions(List<CertificateExtension> requiredExtensions) {
+        void setRequiredExtensions(List<CertificateExtension> requiredExtensions) {
             this.requiredExtensions = requiredExtensions;
         }
     }

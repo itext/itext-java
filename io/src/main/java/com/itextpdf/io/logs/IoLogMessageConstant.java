@@ -22,6 +22,8 @@
  */
 package com.itextpdf.io.logs;
 
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
+
 /**
  * Class containing constants to be used in logging.
  */
@@ -90,6 +92,9 @@ public final class IoLogMessageConstant {
                     + "be used.";
 
     public static final String CLIP_ELEMENT = "Element content was clipped because some height properties are set.";
+
+    public static final String CMAP_RANGE_IS_TOO_LARGE = "Invalid CMap range: it covers {0} character codes, " +
+            "but a single range bigger than {1} is not supported.";
 
     public static final String COLLECTION_DICTIONARY_ALREADY_EXISTS_IT_WILL_BE_MODIFIED =
             "Collection dictionary already exists. It will be modified.";
@@ -496,11 +501,28 @@ public final class IoLogMessageConstant {
     public static final String XREF_ERROR_WHILE_READING_TABLE_WILL_BE_REBUILT_WITH_CAUSE = "Error occurred while " +
             "reading cross reference table. Cross reference table will be rebuilt. Reason: {0}";
 
-    public static final String UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT =
-            "Unable to retrieve resource with given URL ({0}) and resource size byte limit ({1}).";
 
+    /**
+     * Old log message when resource with given URL was not retrieved due to the resource size byte limit.
+     * This is now an exception instead of a warning.
+     *
+     * @deprecated since 9.7.0, replaced by
+     * com.itextpdf.io.exceptions.IoExceptionMessageConstant#
+     * UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT
+     */
+    @Deprecated
+    public static final String UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT =
+            IoExceptionMessageConstant.UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT;
+
+    /**
+     * Old log message when resource with given URL was filtered out. This is now an exception instead of a warning.
+     *
+     * @deprecated since 9.7.0, replaced by
+     * com.itextpdf.io.logs.IoLogMessageConstant#RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT
+     */
+    @Deprecated
     public static final String RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT =
-            "Resource with given URL ({0}) was filtered out.";
+            IoExceptionMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT;
 
     private IoLogMessageConstant() {
         //Private constructor will prevent the instantiation of this class directly

@@ -25,7 +25,6 @@ package com.itextpdf.styledxmlparser.resolver.resource;
 import com.itextpdf.commons.logs.LazyLogger;
 import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.io.util.StreamUtil;
-import com.itextpdf.io.util.UrlUtil;
 import com.itextpdf.styledxmlparser.exceptions.ReadingByteLimitException;
 import com.itextpdf.styledxmlparser.logs.StyledXmlParserLogMessageConstant;
 
@@ -43,6 +42,8 @@ public class DefaultResourceRetriever implements IResourceRetriever{
     private static final LazyLogger LOGGER = new LazyLogger(DefaultResourceRetriever.class);
 
     private com.itextpdf.io.resolver.resource.DefaultResourceRetriever proxy;
+    private long resourceSizeByteLimit = Long.MAX_VALUE;
+
     /**
      * Creates a new {@link DefaultResourceRetriever} instance.
      * The limit on the size of retrieved resources is by default equal to {@link Long#MAX_VALUE} bytes.
@@ -50,6 +51,7 @@ public class DefaultResourceRetriever implements IResourceRetriever{
     public DefaultResourceRetriever() {
         // empty constructor
         this.proxy = new com.itextpdf.io.resolver.resource.DefaultResourceRetriever();
+        proxy.getRequestSettings().withUrlFilter(u -> urlFilter(u));
     }
 
     /**
@@ -60,7 +62,7 @@ public class DefaultResourceRetriever implements IResourceRetriever{
      * @return the resource size byte limit
      */
     public long getResourceSizeByteLimit() {
-        return proxy.getResourceSizeByteLimit();
+        return resourceSizeByteLimit;
     }
 
     /**
@@ -72,7 +74,7 @@ public class DefaultResourceRetriever implements IResourceRetriever{
      * @return the {@link IResourceRetriever} instance
      */
     public IResourceRetriever setResourceSizeByteLimit(long resourceSizeByteLimit) {
-         proxy.setResourceSizeByteLimit(resourceSizeByteLimit);
+        this.resourceSizeByteLimit = resourceSizeByteLimit;
         return this;
     }
 
@@ -135,14 +137,7 @@ public class DefaultResourceRetriever implements IResourceRetriever{
      */
     @Override
     public InputStream getInputStreamByUrl(URL url) throws IOException {
-        if (!urlFilter(url)) {
-            LOGGER.warn(() -> MessageFormatUtil.format(
-                    StyledXmlParserLogMessageConstant.RESOURCE_WITH_GIVEN_URL_WAS_FILTERED_OUT, url));
-            return null;
-        }
-        return new LimitedInputStream(UrlUtil.getInputStreamOfFinalConnection(url, proxy.getConnectTimeout(),
-                proxy.getReadTimeout()),
-                proxy.getResourceSizeByteLimit());
+        return new LimitedInputStream(proxy.getInputStreamByUrl(url), resourceSizeByteLimit);
     }
 
     /**
@@ -155,15 +150,11 @@ public class DefaultResourceRetriever implements IResourceRetriever{
     @Override
     public byte[] getByteArrayByUrl(URL url) throws IOException {
         try (InputStream stream = getInputStreamByUrl(url)){
-            if (stream == null) {
-                return null;
-            }
-
             return StreamUtil.inputStreamToArray(stream);
         } catch (ReadingByteLimitException ex) {
             LOGGER.warn(() -> MessageFormatUtil.format(
                     StyledXmlParserLogMessageConstant.UNABLE_TO_RETRIEVE_RESOURCE_WITH_GIVEN_RESOURCE_SIZE_BYTE_LIMIT,
-                    url, proxy.getResourceSizeByteLimit()));
+                    url, resourceSizeByteLimit));
         }
         return null;
     }

@@ -42,11 +42,13 @@ abstract class MacContainerReader {
     private static final IBouncyCastleFactory BC_FACTORY = BouncyCastleFactoryCreator.getFactory();
 
     private final byte[] macContainer;
+    private final byte[] excludedValue;
     private final long[] byteRange;
     private final byte[] signature;
 
     MacContainerReader(PdfDictionary authDictionary) {
         this.macContainer = parseMacContainer(authDictionary);
+        this.excludedValue = parseExcludedValue(authDictionary);
         this.byteRange = parseByteRange(authDictionary);
         this.signature = parseSignature(authDictionary);
     }
@@ -66,6 +68,12 @@ abstract class MacContainerReader {
     abstract long[] parseByteRange(PdfDictionary authDictionary);
 
     abstract byte[] parseMacContainer(PdfDictionary authDictionary);
+
+    abstract byte[] parseExcludedValue(PdfDictionary authDictionary);
+
+    byte[] getExcludedValue() {
+        return excludedValue;
+    }
 
     long[] getByteRange() {
         return byteRange;

@@ -103,6 +103,7 @@ public class SharpenConfigMapping implements MappingConfiguration {
         configurator.mapMethod("java.lang.Integer.compare", "iText.Commons.Utils.JavaUtil.IntegerCompare", false);
         configurator.mapMethod("java.lang.Float.compare", "iText.Commons.Utils.JavaUtil.FloatCompare", false);
         configurator.mapMethod("java.lang.Double.compare", "iText.Commons.Utils.JavaUtil.DoubleCompare", false);
+        configurator.mapMethod("java.lang.Long.compare", "iText.Commons.Utils.JavaUtil.LongCompare", false);
         configurator.mapType("java.util.Properties", "iText.Commons.Utils.Properties");
         configurator.mapType("java.util.LinkedHashMap<,>", "iText.Commons.Utils.LinkedDictionary");
         configurator.mapType("java.util.LinkedHashSet<>", "iText.Commons.Utils.LinkedHashSet");

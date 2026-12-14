@@ -22,14 +22,20 @@
  */
 package com.itextpdf.kernel.font;
 
+import com.itextpdf.commons.utils.FileUtil;
+import com.itextpdf.io.font.FontProgramFactory;
 import com.itextpdf.io.font.PdfEncodings;
 import com.itextpdf.io.font.constants.StandardFonts;
+import com.itextpdf.io.logs.IoLogMessageConstant;
 import com.itextpdf.kernel.pdf.PdfDictionary;
 import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfName;
 import com.itextpdf.kernel.pdf.PdfReader;
 import com.itextpdf.test.ExtendedITextTest;
+import com.itextpdf.test.annotations.LogMessage;
+import com.itextpdf.test.annotations.LogMessages;
 
+import java.io.File;
 import java.io.IOException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Tag;
@@ -68,6 +74,28 @@ public class PdfTrueTypeFontTest extends ExtendedITextTest {
                 PdfEncodings.WINANSI);
         Assertions.assertTrue(font instanceof PdfTrueTypeFont);
         Assertions.assertFalse(((PdfTrueTypeFont) font).isBuiltInFont());
+    }
+
+    @Test
+    @LogMessages(messages = {
+            @LogMessage(messageTemplate = IoLogMessageConstant.FONT_DICTIONARY_WITH_NO_FONT_DESCRIPTOR),
+            @LogMessage(messageTemplate = IoLogMessageConstant.FONT_DICTIONARY_WITH_NO_WIDTHS)
+    })
+    public void ttfPathAsBaseFontIsNotOpenedTest() throws IOException {
+        // Only standard font names are looked up by name, other names would be opened as files or URLs
+        String ttfPath = new File(FONTS_FOLDER + "NotoSans-Regular.ttf").getAbsolutePath();
+        Assertions.assertTrue(FileUtil.fileExists(ttfPath), "Test font is not found: " + ttfPath);
+        Assertions.assertNotNull(FontProgramFactory.createFont(ttfPath, false));
+
+        PdfDictionary fontDictionary = new PdfDictionary();
+        fontDictionary.put(PdfName.Type, PdfName.Font);
+        fontDictionary.put(PdfName.Subtype, PdfName.TrueType);
+        fontDictionary.put(PdfName.BaseFont, new PdfName(ttfPath));
+        PdfFont font = PdfFontFactory.createFont(fontDictionary);
+
+        Assertions.assertTrue(font instanceof PdfTrueTypeFont);
+        Assertions.assertTrue(font.getFontProgram() instanceof DocTrueTypeFont);
+        Assertions.assertEquals(ttfPath, font.getFontProgram().getFontNames().getFontName());
     }
 
     private static PdfDictionary createTrueTypeFontDictionaryWithStandardHelveticaFont() {

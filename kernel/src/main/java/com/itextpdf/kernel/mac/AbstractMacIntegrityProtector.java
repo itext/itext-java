@@ -28,7 +28,9 @@ import com.itextpdf.commons.bouncycastle.asn1.IASN1EncodableVector;
 import com.itextpdf.commons.bouncycastle.asn1.IDERSequence;
 import com.itextpdf.commons.bouncycastle.asn1.IDERSet;
 import com.itextpdf.io.source.IRandomAccessSource;
+import com.itextpdf.io.source.PdfTokenizer;
 import com.itextpdf.io.source.RASInputStream;
+import com.itextpdf.io.source.RandomAccessFileOrArray;
 import com.itextpdf.io.source.RandomAccessSourceFactory;
 import com.itextpdf.kernel.crypto.DigestAlgorithms;
 import com.itextpdf.kernel.crypto.OID;
@@ -130,6 +132,13 @@ public abstract class AbstractMacIntegrityProtector {
             long[] byteRange = macContainerReader.getByteRange();
             byte[] dataDigest;
             IRandomAccessSource randomAccessSource = document.getReader().getSafeFile().createSourceView();
+            if (!isByteRangeCoveringWholeDocument(byteRange, randomAccessSource)) {
+                throw new MacValidationException(
+                        KernelExceptionMessageConstant.MAC_VALIDATION_BYTE_RANGE_DOES_NOT_COVER_WHOLE_DOCUMENT);
+            }
+            if (!isMacValueExcluded(byteRange, randomAccessSource, macContainerReader.getExcludedValue())) {
+                throw new MacValidationException(KernelExceptionMessageConstant.MAC_VALIDATION_MAC_VALUE_NOT_EXCLUDED);
+            }
             try (InputStream rg = new RASInputStream(
                     new RandomAccessSourceFactory().createRanged(randomAccessSource, byteRange))) {
                 dataDigest = digestBytes(rg);
@@ -370,6 +379,40 @@ public abstract class AbstractMacIntegrityProtector {
         byte[] randomBytes = new byte[length];
         BC_FACTORY.getSecureRandom().nextBytes(randomBytes);
         return randomBytes;
+    }
+
+    private static boolean isMacValueExcluded(long[] byteRange, IRandomAccessSource source,
+            byte[] excludedValue) throws IOException {
+        try (PdfTokenizer tokenizer = new PdfTokenizer(new RandomAccessFileOrArray(source))) {
+            tokenizer.seek(byteRange[1]);
+            return tokenizer.nextToken()
+                    && tokenizer.getTokenType() == PdfTokenizer.TokenType.String
+                    && tokenizer.isHexString()
+                    && source.get(byteRange[1]) == '<'
+                    && tokenizer.getPosition() == byteRange[2]
+                    && Arrays.equals(tokenizer.getDecodedStringContent(), excludedValue);
+        }
+    }
+
+    private static boolean isByteRangeCoveringWholeDocument(long[] byteRange, IRandomAccessSource source)
+            throws IOException {
+        long documentLength = source.length();
+        if (byteRange.length != 4 || documentLength < 0 || byteRange[0] != 0 || byteRange[1] < 0
+                || byteRange[2] < byteRange[1] || byteRange[2] > documentLength || byteRange[3] < 0) {
+            return false;
+        }
+        long coveredEnd = byteRange[2] + byteRange[3];
+        // Up to four bytes beyond the document length are allowed, but they must be EOL bytes.
+        if (coveredEnd - documentLength > 4 || documentLength - coveredEnd > 4) {
+            return false;
+        }
+        for (long position = coveredEnd; position < documentLength; position++) {
+            int value = source.get(position);
+            if (value != '\r' && value != '\n') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static MacDigestAlgorithm getMacDigestAlgorithm(String oid) {
