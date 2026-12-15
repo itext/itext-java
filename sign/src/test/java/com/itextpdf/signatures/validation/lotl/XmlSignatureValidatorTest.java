@@ -351,11 +351,11 @@ public class XmlSignatureValidatorTest extends ExtendedITextTest {
                     ));
         }
     }
+
     @Test
     public void dataInsideSignatureElementIsNotTrustedTest() throws CertificateException, IOException {
         String chainName = SRC + "signing_cert_rsa.pem";
         Certificate[] certificateChain = PemFileHelper.readFirstChain(chainName);
-        Certificate injectedCertificate = PemFileHelper.readFirstChain(SRC + "signing_cert_ecdsa.pem")[0];
 
         TrustedCertificatesStore trustedStore = new TrustedCertificatesStore();
         trustedStore.addGenerallyTrustedCertificates(Arrays.asList(certificateChain));
@@ -372,7 +372,6 @@ public class XmlSignatureValidatorTest extends ExtendedITextTest {
         try (InputStream inputStream = FileUtil.getInputStreamForFile(SRC + "signedXmlWithDataInsideSignature.xml")) {
             List<Certificate> certificates = new XmlCertificateRetriever(
                     new XmlCountryCertificateHandler(Collections.<String>emptySet())).getCertificates(inputStream);
-            Assertions.assertFalse(certificates.contains(injectedCertificate));
             Assertions.assertTrue(certificates.isEmpty());
         }
     }

@@ -23,6 +23,7 @@
 package com.itextpdf.signatures.validation.lotl;
 
 import com.itextpdf.signatures.validation.lotl.xml.IDefaultXmlHandler;
+import com.itextpdf.signatures.validation.lotl.xml.SignatureSkippingHandlerProxy;
 import com.itextpdf.signatures.validation.lotl.xml.XmlSaxProcessor;
 
 import java.io.InputStream;
@@ -57,7 +58,7 @@ final class XmlCountryRetriever {
     List<CountrySpecificLotl> getAllCountriesLotlFilesLocation(InputStream data,
             LotlFetchingProperties lotlFetchingProperties) {
         TSLLocationExtractor tslLocationExtractor = new TSLLocationExtractor();
-        new XmlSaxProcessor().process(data, tslLocationExtractor);
+        new XmlSaxProcessor().process(data, new SignatureSkippingHandlerProxy(tslLocationExtractor));
 
         List<CountrySpecificLotl> countrySpecificLotls = tslLocationExtractor.tslLocations;
 

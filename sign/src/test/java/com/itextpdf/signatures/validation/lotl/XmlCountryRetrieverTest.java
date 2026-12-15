@@ -24,7 +24,10 @@ package com.itextpdf.signatures.validation.lotl;
 
 import com.itextpdf.test.ExtendedITextTest;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
@@ -38,6 +41,14 @@ public class XmlCountryRetrieverTest extends ExtendedITextTest {
 
     private static final String SOURCE_FOLDER = "./src/test/resources/com/itextpdf/signatures/validation/lotl" +
             "/XmlCertificateRetrieverTest/";
+    private static final String INJECTED_TSL_LOCATION = "attacker.example/tl.xml";
+    private static final String OTHER_TSL_POINTER = "<OtherTSLPointer>"
+            + "<TSLLocation>" + INJECTED_TSL_LOCATION + "</TSLLocation>"
+            + "<AdditionalInformation>"
+            + "<OtherInformation><SchemeTerritory>XX</SchemeTerritory></OtherInformation>"
+            + "<OtherInformation><MimeType>application/vnd.etsi.tsl+xml</MimeType></OtherInformation>"
+            + "</AdditionalInformation>"
+            + "</OtherTSLPointer>";
 
 
     @Test
@@ -61,4 +72,34 @@ public class XmlCountryRetrieverTest extends ExtendedITextTest {
         }
     }
 
+    @Test
+    public void tslPointerOutsideSignatureIsReadTest() {
+        List<CountrySpecificLotl> otherCountryList = new XmlCountryRetriever().getAllCountriesLotlFilesLocation(
+                createLotl(OTHER_TSL_POINTER, ""),
+                new LotlFetchingProperties(new ThrowExceptionOnFailingCountryData()));
+
+        Assertions.assertEquals(1, otherCountryList.size());
+        Assertions.assertEquals("XX", otherCountryList.get(0).getSchemeTerritory());
+        Assertions.assertEquals(INJECTED_TSL_LOCATION, otherCountryList.get(0).getTslLocation());
+    }
+
+    @Test
+    public void tslPointerInsideSignatureIsIgnoredTest() {
+        List<CountrySpecificLotl> otherCountryList = new XmlCountryRetriever().getAllCountriesLotlFilesLocation(
+                createLotl("", OTHER_TSL_POINTER),
+                new LotlFetchingProperties(new ThrowExceptionOnFailingCountryData()));
+
+        Assertions.assertTrue(otherCountryList.isEmpty());
+    }
+
+    private static InputStream createLotl(String pointersContent, String signatureObjectContent) {
+        String xml = "<TrustServiceStatusList xmlns=\"http://uri.etsi.org/02231/v2#\">"
+                + "<SchemeInformation><PointersToOtherTSL>" + pointersContent + "</PointersToOtherTSL>"
+                + "</SchemeInformation>"
+                + "<ds:Signature xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\">"
+                + "<ds:Object>" + signatureObjectContent + "</ds:Object>"
+                + "</ds:Signature>"
+                + "</TrustServiceStatusList>";
+        return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
+    }
 }

@@ -511,6 +511,9 @@
                 <file path="com/itextpdf/signatures/validation/lotl/XmlValidationUtils.java" />
                 <file path="com/itextpdf/signatures/validation/lotl/CertificateSelector.java" />
                 <file path="com/itextpdf/signatures/validation/lotl/xml/XmlSaxProcessor.java" />
+                <file path="com/itextpdf/signatures/validation/lotl/xml/HandlerProxy.java" />
+                <file path="com/itextpdf/signatures/validation/lotl/xml/SignatureSkippingHandlerProxy.java" />
+                <file path="com/itextpdf/signatures/validation/lotl/xml/XmlSaxProcessorTest.java" />
             </fileset>
             <fileset reason="uri handeling and certificate handeling is different">
                 <file path="com/itextpdf/signatures/validation/EuropeanTrustedCertificatesResourceLoader.java"/>

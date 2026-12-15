@@ -22,6 +22,7 @@
  */
 package com.itextpdf.signatures.validation.lotl;
 
+import com.itextpdf.signatures.validation.lotl.xml.SignatureSkippingHandlerProxy;
 import com.itextpdf.signatures.validation.lotl.xml.XmlSaxProcessor;
 
 import java.io.InputStream;
@@ -40,7 +41,7 @@ class XmlCertificateRetriever {
         if (!handler.getCertificateList().isEmpty()) {
             handler.clear();
         }
-        new XmlSaxProcessor().process(inputStream, handler);
+        new XmlSaxProcessor().process(inputStream, new SignatureSkippingHandlerProxy(handler));
         return handler.getCertificateList();
     }
 

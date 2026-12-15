@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Not a trusted list: an unsigned root element wrapping the genuine signed list. -->
+<Wrapper>
+    <!-- Signed: TrustServiceStatusList with Id="tsl", referenced by its own signature (URI="#tsl"). -->
+    <!-- Its content must not be reformatted, otherwise the signature breaks. -->
+    <TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#" Id="tsl"><SchemeInformation><TSLType>http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUgeneric</TSLType><SchemeTerritory>XX</SchemeTerritory></SchemeInformation><TrustServiceProviderList><TrustServiceProvider><TSPServices><TSPService><ServiceInformation><ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</ServiceTypeIdentifier><ServiceDigitalIdentity><DigitalId><X509Certificate>MIID6jCCAtKgAwIBAgIEWOeR1jANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MCAXDTE3MDQwNzEzMjAwMVoYDzIxMTcwNDA3MTMyMDAxWjBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz/fz7iq1wzhMMYcGfmMmteCY/ZtdE26PB1OTTBuDSN86sVNmur5FV/mLPU9ZK2ofrs+wMrqn0agmFlRl4dThf5u5WSEQ/ARwXzYOn2uEkwR/0dwwZUL3VWhrPSD5SxX5MzFo8UXTNlXW2bClLC0FQU2qLjIwwRFwwWDSQPR8r/Mv181RljVpEjPk6DfkDtHWWA4daGlQU0nXbuZszplviPafXmyKn+2w4G9Jw/8pHIK2VhWYstLI+bUZk662ZVldNvnpMyHn12FfB0Nbf/Z6V2WTGviEr8EEE2cA7I+H7ZGUDzug7umNCCJn3ilC6vAt9i9OLaZRDh6jPMOjMUizTwIDAQABo4HBMIG+MA8GA1UdEwEB/wQFMAMBAf8wfwYDVR0jBHgwdoAUXSpxda7d2L5ZuiCxZpHJdjZTXO6hWKRWMFQxCzAJBgNVBAYTAkJZMQ4wDAYDVQQHDAVNaW5zazEOMAwGA1UECgwFaVRleHQxDTALBgNVBAsMBHRlc3QxFjAUBgNVBAMMDWlUZXh0VGVzdFJvb3SCBFjnkdYwHQYDVR0OBBYEFF0qcXWu3di+WbogsWaRyXY2U1zuMAsGA1UdDwQEAwIB9jANBgkqhkiG9w0BAQsFAAOCAQEAdhby6EaopoUF8j7oR44Mhe/N3y9hzGb/zLmmgTavPd2plv6NlAPt9W+8rezKO6jQCsBRFw8JY+Lx6j3W0K6rWigBpPGU/B/0bXLlOIv2a4uW8nBmq6jxAe5Xbtwm8HcKOOLMzxPIChHJIJy5NWw9ArD4Ul+FEt/VuEW1NfPZm1U5ixMOrBfn0C8pxIX4+VSHN9I8WoFjSfYX4Y3ldRLTeqxQrhZQlbhGNymp3Kcvtuq5At6vopskyB8Q1b7L4e+hRWK2prz/7p4Bdhu2TmkEfWZcYKpgrkVFqa/Z1uZ0q4KVBOP3cyaQmqRXTV37SfpNyHAJdol5ueF68VVVNZFRXw==</X509Certificate></DigitalId></ServiceDigitalIdentity><ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</ServiceStatus><StatusStartingTime>2020-01-01T00:00:00Z</StatusStartingTime></ServiceInformation></TSPService></TSPServices></TrustServiceProvider></TrustServiceProviderList><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+<ds:SignedInfo>
+<ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+<ds:Reference URI="#tsl">
+<ds:Transforms>
+<ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
+<ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+</ds:Transforms>
+<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+<ds:DigestValue>V9VLH5oYGpzwNj3Zvfxtp7QhvjqgC00/OAgOn3bRvCo=</ds:DigestValue>
+</ds:Reference>
+</ds:SignedInfo>
+<ds:SignatureValue>
+J62enXwt+3LIVVT1T1QU2UnD9/LosWlbZWwzwKdZS/FhnyynDyG/spP1tFQU3/bhlz6Lr7jrRTHk&#13;
+lr9Ap3gGo3ABkjPeFoisrU6nehnfYKho775cDuKdlrgjuuNAIFCcw7zk7zFG4kdh54pVTB45J5Gh&#13;
+BiqNcW08bwdHsEt0+xCDORAE6w6ycOwS7KvY3+Upybuo40iwTWt2wMc0YGezWOnjeFL5qv8booqB&#13;
+MV5yEkaPaz0pbgs9Dcw/5lAXwKGz/axZ9EiEflcSDlyHCGpWy4ASa5TnHuqQlieMxFw3xYutAlkY&#13;
+PRJxMnui1BuOKNOtr4kpckfmco0vSjia6Q5FVw==
+</ds:SignatureValue>
+<ds:KeyInfo>
+<ds:X509Data>
+<ds:X509Certificate>
+MIID9zCCAt+gAwIBAgIEXGwqtzANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UE&#13;
+BwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRl&#13;
+c3RSb290MCAXDTE5MDIxOTE2MTY0N1oYDzIxMTkwMjE5MTYxNjQ3WjBhMQswCQYDVQQGEwJCWTEO&#13;
+MAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MSMwIQYDVQQDDBpp&#13;
+VGV4dFRlc3RJbnRlcm1lZGlhdGVSc2EwMTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB&#13;
+ALVlI/9A8AmAJgujjQ9nMs9SJM+91Xhgz1nJBuk+4Boz3/50P3yb8MeE1Gq4oR4TIE62qFBFoSrp&#13;
+1d7Nxj+iaOmdUHV3yrKYAoUeMMLCZrLaDVXvEKr42C5JxjoV9JLSp/gFH2XtEzlEUlEYGqotJfQq&#13;
+lK7OufAfhbX669vNdqyshFrxWeGutPd3k12usl9Hy7niPSIK9rK0O8vSK15+neEyZrIaZxOo0VHz&#13;
+atpmhOc3uwldVwhpIkF+DKF7dbQuylxqnez0qO2ros3dQHpO7wekaMlr0Ax+VMAgZYrKi8diDJxM&#13;
+6VHEKJy2IR9MPN3rnfrrsn/g8gA1RZCSupdwRX8CAwEAAaOBwTCBvjAPBgNVHRMBAf8EBTADAQH/&#13;
+MH8GA1UdIwR4MHaAFF0qcXWu3di+WbogsWaRyXY2U1zuoVikVjBUMQswCQYDVQQGEwJCWTEOMAwG&#13;
+A1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4&#13;
+dFRlc3RSb290ggRY55HWMB0GA1UdDgQWBBT59nPdiVXjUCNXx9CxKhL1NiPkcTALBgNVHQ8EBAMC&#13;
+AYYwDQYJKoZIhvcNAQELBQADggEBAIUuZXioDp+cx+rJj3aOmdtu6HA1AGrTq1F1OxPqMubNRJKH&#13;
+51RilJoDpDiVuvyX0QmchyLTUvRKp123m6NqyJv59V2nwzZ0GBHqMS3STlwd6aHHrCmAd+oEIjQI&#13;
+ari0brBzfQIX2uFXge+i4fQNmdxyNb6S786zdaDwtb7RNcGwJ8sJb5Lg58QL88yEHtpVehX1KUIa&#13;
+sWd9T8B7irZGFnKlKP3lcRdknIZILxwnM60rL21FIp+VyhQ77q2eXjzwTRljI9ZKR4rnRkiWZp/u&#13;
+pxz+glTTIf26RgnfZt61rdTt/Ib79y9idFi/qEbRMJ6VT//eYneMp4JLlAe1t6IhQ2U=
+</ds:X509Certificate>
+</ds:X509Data>
+</ds:KeyInfo>
+</ds:Signature></TrustServiceStatusList>
+
+    <!-- NOT signed: a second TrustServiceStatusList placed next to the signed one. -->
+    <TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#">
+        <TrustServiceProviderList>
+            <TrustServiceProvider>
+                <TSPServices>
+                    <TSPService>
+                        <ServiceInformation>
+                            <ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</ServiceTypeIdentifier>
+                            <ServiceDigitalIdentity>
+                                <DigitalId>
+                                    <X509Certificate>MIIDHjCCAgagAwIBAgIEWOn5ojANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MCAXDTE3MDQwOTA5MDczOFoYDzIxMTcwNDA5MDkwNzM4WjBZMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRswGQYDVQQDDBJpVGV4dFRlc3RFY2NDZXJ0MDEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATpCNFtn/aNvgPVtL1b9r4+fv/KASTWj/Mchca7F2Ymyih5BZ2/vQzc+OMQwDYdIiVrs1tymtKItQFhOjv2sIIao4G7MIG4MAkGA1UdEwQCMAAwfwYDVR0jBHgwdoAUXSpxda7d2L5ZuiCxZpHJdjZTXO6hWKRWMFQxCzAJBgNVBAYTAkJZMQ4wDAYDVQQHDAVNaW5zazEOMAwGA1UECgwFaVRleHQxDTALBgNVBAsMBHRlc3QxFjAUBgNVBAMMDWlUZXh0VGVzdFJvb3SCBFjnkdYwHQYDVR0OBBYEFATXm57GtdPrNEiKbf9FWi5qdX38MAsGA1UdDwQEAwIGwDANBgkqhkiG9w0BAQsFAAOCAQEApvhFAiRAm0qpWUbdsV887hbkbFh0C6kj80Pm/UWlRV74cLp4zHYlC47z8//U18GkBxqTucioGBCNtjZgEc3VzFyH5kCqX3iWSjcLhlgw4oxWOs9LOVPK4SFh6XzERTw38HJ7x8Ql+/F15nXi2PxLXQNJyKkAMHANYtk7lrkhkgJyIIjCH38A23wwfVe6JeZBZ8RwPpulb6526uGCK3jUSPFQrgze4JFSX4WZPg2mExrGNdy5am+9sfRdUGAqBbvXu4GAO8cF28iqDMStm0ppTH/LL7WxRnrVxpjWEiIFnbmur/PRai2zfwYQGxBWV9Vfpe3+2blvsSbOHOCJe3kqRQ==</X509Certificate>
+                                </DigitalId>
+                            </ServiceDigitalIdentity>
+                            <ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</ServiceStatus>
+                            <StatusStartingTime>2020-01-01T00:00:00Z</StatusStartingTime>
+                        </ServiceInformation>
+                    </TSPService>
+                </TSPServices>
+            </TrustServiceProvider>
+        </TrustServiceProviderList>
+    </TrustServiceStatusList>
+
+    <!-- NOT signed: a TSPService placed directly inside the wrapper. -->
+    <TSPService>
+        <ServiceInformation>
+            <ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</ServiceTypeIdentifier>
+            <ServiceDigitalIdentity>
+                <DigitalId>
+                    <X509Certificate>MIID8TCCAtmgAwIBAgIEWOeSYTANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MCAXDTE3MDQwNzEzMjQzMVoYDzIxMTcwNDA3MTMyNDMxWjBWMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRgwFgYDVQQDDA9pVGV4dFRlc3RUc0NlcnQwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDhJze3y9RJoxANOv0nVKO5hQKe4/9Imsm6bvfb+SuXWDYK2JF43MGYmlv7FD5NjDDX3x9RTu60hxVQ1dS7p7bAzYX25+OGuBWyS8rkNwFKYs0rJQRRjQhF6vatN4Wi3fJlfp4tO92OjN236jCUfPeCkRICkFAUNRRvXQgP15L5oCG1VOOMWOsE56PteC0NNOb0DC5RJDFBn5aOTzos7fIre7HqUsvzJd4wGRrMPdEpmGwue2Crv+ry9qfUPFcF0oOY7O0Ygmn3lo6Ud8oXPVH7AuHIrHYC89/z76Gl8TWT0QQWmhT0eSEB6zyIFrVaA1ujusv+GPFMot4lKbLkbq7RAgMBAAGjgcYwgcMwFgYDVR0lAQH/BAwwCgYIKwYBBQUHAwgwCQYDVR0TBAIwADB/BgNVHSMEeDB2gBRdKnF1rt3Yvlm6ILFmkcl2NlNc7qFYpFYwVDELMAkGA1UEBhMCQlkxDjAMBgNVBAcMBU1pbnNrMQ4wDAYDVQQKDAVpVGV4dDENMAsGA1UECwwEdGVzdDEWMBQGA1UEAwwNaVRleHRUZXN0Um9vdIIEWOeR1jAdBgNVHQ4EFgQUPgU6dLghq840pOygZ3N7TLzJy/kwDQYJKoZIhvcNAQELBQADggEBAAWHWyWqVfbTB4dT610Wsv2fTa8MCHMCIC5CttGFF1KQ0F4vmDyCp8nlnpfTsP8SUobwHhE4Dyr/P9o6KIwxzAoz7UdxFz0Itj+g3CMQkrEphkH6ma8z6im/P4ZelCJhszvTtHOMfHQcyX2vUsC9GxYy5BBxHMFnkIVxbwBNMpnXjXueBjS6YWYUd63H03E4LaOiaVr1n2inK245lbQf0mvsYcci63NYjdz07GLKu/njxDlJ2p94yRrKHhB6c9CijimmO5R2Am9G7zCczLRUJm4BgxCAOczBHv8QHNLLACfI09A6npBof2bKp0dmZv4UmnMSKnun/r/P7lg21piw0X0=</X509Certificate>
+                </DigitalId>
+            </ServiceDigitalIdentity>
+            <ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</ServiceStatus>
+            <StatusStartingTime>2020-01-01T00:00:00Z</StatusStartingTime>
+        </ServiceInformation>
+    </TSPService>
+</Wrapper>

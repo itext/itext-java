@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#" Id="tsl"><SchemeInformation><TSLType>http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUgeneric</TSLType><SchemeTerritory>XX</SchemeTerritory></SchemeInformation><TrustServiceProviderList><TrustServiceProvider><TSPServices><TSPService><ServiceInformation><ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</ServiceTypeIdentifier><ServiceDigitalIdentity><DigitalId><X509Certificate>MIID6jCCAtKgAwIBAgIEWOeR1jANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MCAXDTE3MDQwNzEzMjAwMVoYDzIxMTcwNDA3MTMyMDAxWjBUMQswCQYDVQQGEwJCWTEOMAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRlc3RSb290MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz/fz7iq1wzhMMYcGfmMmteCY/ZtdE26PB1OTTBuDSN86sVNmur5FV/mLPU9ZK2ofrs+wMrqn0agmFlRl4dThf5u5WSEQ/ARwXzYOn2uEkwR/0dwwZUL3VWhrPSD5SxX5MzFo8UXTNlXW2bClLC0FQU2qLjIwwRFwwWDSQPR8r/Mv181RljVpEjPk6DfkDtHWWA4daGlQU0nXbuZszplviPafXmyKn+2w4G9Jw/8pHIK2VhWYstLI+bUZk662ZVldNvnpMyHn12FfB0Nbf/Z6V2WTGviEr8EEE2cA7I+H7ZGUDzug7umNCCJn3ilC6vAt9i9OLaZRDh6jPMOjMUizTwIDAQABo4HBMIG+MA8GA1UdEwEB/wQFMAMBAf8wfwYDVR0jBHgwdoAUXSpxda7d2L5ZuiCxZpHJdjZTXO6hWKRWMFQxCzAJBgNVBAYTAkJZMQ4wDAYDVQQHDAVNaW5zazEOMAwGA1UECgwFaVRleHQxDTALBgNVBAsMBHRlc3QxFjAUBgNVBAMMDWlUZXh0VGVzdFJvb3SCBFjnkdYwHQYDVR0OBBYEFF0qcXWu3di+WbogsWaRyXY2U1zuMAsGA1UdDwQEAwIB9jANBgkqhkiG9w0BAQsFAAOCAQEAdhby6EaopoUF8j7oR44Mhe/N3y9hzGb/zLmmgTavPd2plv6NlAPt9W+8rezKO6jQCsBRFw8JY+Lx6j3W0K6rWigBpPGU/B/0bXLlOIv2a4uW8nBmq6jxAe5Xbtwm8HcKOOLMzxPIChHJIJy5NWw9ArD4Ul+FEt/VuEW1NfPZm1U5ixMOrBfn0C8pxIX4+VSHN9I8WoFjSfYX4Y3ldRLTeqxQrhZQlbhGNymp3Kcvtuq5At6vopskyB8Q1b7L4e+hRWK2prz/7p4Bdhu2TmkEfWZcYKpgrkVFqa/Z1uZ0q4KVBOP3cyaQmqRXTV37SfpNyHAJdol5ueF68VVVNZFRXw==</X509Certificate></DigitalId></ServiceDigitalIdentity><ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</ServiceStatus><StatusStartingTime>2020-01-01T00:00:00Z</StatusStartingTime></ServiceInformation></TSPService></TSPServices></TrustServiceProvider></TrustServiceProviderList><ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
+<ds:SignedInfo>
+<ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+<ds:SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"/>
+<ds:Reference URI="#tsl">
+<ds:Transforms>
+<ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/>
+<ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#"/>
+</ds:Transforms>
+<ds:DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+<ds:DigestValue>V9VLH5oYGpzwNj3Zvfxtp7QhvjqgC00/OAgOn3bRvCo=</ds:DigestValue>
+</ds:Reference>
+</ds:SignedInfo>
+<ds:SignatureValue>
+J62enXwt+3LIVVT1T1QU2UnD9/LosWlbZWwzwKdZS/FhnyynDyG/spP1tFQU3/bhlz6Lr7jrRTHk&#13;
+lr9Ap3gGo3ABkjPeFoisrU6nehnfYKho775cDuKdlrgjuuNAIFCcw7zk7zFG4kdh54pVTB45J5Gh&#13;
+BiqNcW08bwdHsEt0+xCDORAE6w6ycOwS7KvY3+Upybuo40iwTWt2wMc0YGezWOnjeFL5qv8booqB&#13;
+MV5yEkaPaz0pbgs9Dcw/5lAXwKGz/axZ9EiEflcSDlyHCGpWy4ASa5TnHuqQlieMxFw3xYutAlkY&#13;
+PRJxMnui1BuOKNOtr4kpckfmco0vSjia6Q5FVw==
+</ds:SignatureValue>
+<ds:KeyInfo>
+<ds:X509Data>
+<ds:X509Certificate>
+MIID9zCCAt+gAwIBAgIEXGwqtzANBgkqhkiG9w0BAQsFADBUMQswCQYDVQQGEwJCWTEOMAwGA1UE&#13;
+BwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4dFRl&#13;
+c3RSb290MCAXDTE5MDIxOTE2MTY0N1oYDzIxMTkwMjE5MTYxNjQ3WjBhMQswCQYDVQQGEwJCWTEO&#13;
+MAwGA1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MSMwIQYDVQQDDBpp&#13;
+VGV4dFRlc3RJbnRlcm1lZGlhdGVSc2EwMTCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEB&#13;
+ALVlI/9A8AmAJgujjQ9nMs9SJM+91Xhgz1nJBuk+4Boz3/50P3yb8MeE1Gq4oR4TIE62qFBFoSrp&#13;
+1d7Nxj+iaOmdUHV3yrKYAoUeMMLCZrLaDVXvEKr42C5JxjoV9JLSp/gFH2XtEzlEUlEYGqotJfQq&#13;
+lK7OufAfhbX669vNdqyshFrxWeGutPd3k12usl9Hy7niPSIK9rK0O8vSK15+neEyZrIaZxOo0VHz&#13;
+atpmhOc3uwldVwhpIkF+DKF7dbQuylxqnez0qO2ros3dQHpO7wekaMlr0Ax+VMAgZYrKi8diDJxM&#13;
+6VHEKJy2IR9MPN3rnfrrsn/g8gA1RZCSupdwRX8CAwEAAaOBwTCBvjAPBgNVHRMBAf8EBTADAQH/&#13;
+MH8GA1UdIwR4MHaAFF0qcXWu3di+WbogsWaRyXY2U1zuoVikVjBUMQswCQYDVQQGEwJCWTEOMAwG&#13;
+A1UEBwwFTWluc2sxDjAMBgNVBAoMBWlUZXh0MQ0wCwYDVQQLDAR0ZXN0MRYwFAYDVQQDDA1pVGV4&#13;
+dFRlc3RSb290ggRY55HWMB0GA1UdDgQWBBT59nPdiVXjUCNXx9CxKhL1NiPkcTALBgNVHQ8EBAMC&#13;
+AYYwDQYJKoZIhvcNAQELBQADggEBAIUuZXioDp+cx+rJj3aOmdtu6HA1AGrTq1F1OxPqMubNRJKH&#13;
+51RilJoDpDiVuvyX0QmchyLTUvRKp123m6NqyJv59V2nwzZ0GBHqMS3STlwd6aHHrCmAd+oEIjQI&#13;
+ari0brBzfQIX2uFXge+i4fQNmdxyNb6S786zdaDwtb7RNcGwJ8sJb5Lg58QL88yEHtpVehX1KUIa&#13;
+sWd9T8B7irZGFnKlKP3lcRdknIZILxwnM60rL21FIp+VyhQ77q2eXjzwTRljI9ZKR4rnRkiWZp/u&#13;
+pxz+glTTIf26RgnfZt61rdTt/Ib79y9idFi/qEbRMJ6VT//eYneMp4JLlAe1t6IhQ2U=
+</ds:X509Certificate>
+</ds:X509Data>
+</ds:KeyInfo>
+</ds:Signature></TrustServiceStatusList>

@@ -34,6 +34,7 @@ import com.itextpdf.signatures.exceptions.SignExceptionMessageConstant;
 import com.itextpdf.signatures.logs.SignLogMessageConstant;
 import com.itextpdf.signatures.validation.SafeCalling;
 import com.itextpdf.signatures.validation.TrustedCertificatesStore;
+import com.itextpdf.signatures.validation.lotl.xml.SignatureSkippingHandlerProxy;
 import com.itextpdf.signatures.validation.lotl.xml.XmlSaxProcessor;
 import com.itextpdf.signatures.validation.report.ReportItem;
 import com.itextpdf.signatures.validation.report.ValidationReport;
@@ -165,7 +166,8 @@ public class PivotFetcher {
      */
     protected List<String> getPivotsUrlList(byte[] lotlXml) {
         XmlPivotsHandler pivotsHandler = new XmlPivotsHandler();
-        new XmlSaxProcessor().process(new ByteArrayInputStream(lotlXml), pivotsHandler);
+        new XmlSaxProcessor().process(new ByteArrayInputStream(lotlXml),
+                new SignatureSkippingHandlerProxy(pivotsHandler));
         return pivotsHandler.getPivots();
     }
 
