@@ -13,7 +13,7 @@
   <url>https://itextpdf.com/</url>
 
   <properties>
-    <brotli4j.version>1.20.0</brotli4j.version>
+    <brotli4j.version>1.24.0</brotli4j.version>
 
     <sharpen.phase>install</sharpen.phase>
     <sharpen.projectName>brotli-compressor</sharpen.projectName>
