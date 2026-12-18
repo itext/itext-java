@@ -69,7 +69,7 @@ public class CountrySpecificLotlFetcherTest extends ExtendedITextTest {
 
         // The signature only covers the inner TrustServiceStatusList, so the wrapped document still validates and
         // everything else inside the wrapper is parsed as list data: both injected CAs become trusted granted services.
-        // TODO DEVSIX-XXXX: the signed element must be the document root, the expected status is INVALID and no
+        // TODO DEVSIX-10446: the signed element must be the document root, the expected status is INVALID and no
         //  service contexts must be collected.
         AssertValidationReport.assertThat(result.getLocalReport(), a -> a
                 .hasStatus(ValidationResult.VALID)
