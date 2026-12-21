@@ -78,6 +78,34 @@ public class CssAttributeSelectorItem implements ICssSelectorItem {
         }
     }
 
+    /**
+     * Gets the name of the attribute this selector item checks.
+     *
+     * @return the attribute name
+     */
+    public String getProperty() {
+        return property;
+    }
+
+    /**
+     * Gets the match symbol of this selector item, e.g. {@code ^} for {@code [attr^=value]}.
+     *
+     * @return the match symbol, or {@code 0} for the exact match {@code [attr=value]} and the presence check
+     * {@code [attr]}
+     */
+    public char getMatchSymbol() {
+        return matchSymbol;
+    }
+
+    /**
+     * Gets the value the attribute value is matched against.
+     *
+     * @return the value, or {@code null} for the presence check {@code [attr]}
+     */
+    public String getValue() {
+        return value;
+    }
+
     /* (non-Javadoc)
      * @see com.itextpdf.styledxmlparser.css.selector.item.ICssSelectorItem#getSpecificity()
      */

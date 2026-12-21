@@ -46,6 +46,15 @@ public class CssClassSelectorItem implements ICssSelectorItem {
         this.className = className;
     }
 
+    /**
+     * Gets the class name this selector item matches.
+     *
+     * @return the class name
+     */
+    public String getClassName() {
+        return className;
+    }
+
     /* (non-Javadoc)
      * @see com.itextpdf.styledxmlparser.css.selector.item.ICssSelectorItem#getSpecificity()
      */
@@ -71,13 +80,29 @@ public class CssClassSelectorItem implements ICssSelectorItem {
             return false;
         }
         IElementNode element = (IElementNode) node;
-        String classAttr = element.getAttribute(CommonAttributeConstants.CLASS);
-        if (classAttr != null && classAttr.length() > 0) {
-            String[] classNames = classAttr.split(" ");
-            for (String currClassName: classNames)
-                if (this.className.equals(currClassName.trim()))
-                    return true;
+        for (String currClassName : splitClassNames(element.getAttribute(CommonAttributeConstants.CLASS))) {
+            if (this.className.equals(currClassName)) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /**
+     * Splits the value of the {@code class} attribute into the class names.
+     *
+     * @param classAttr the value of the {@code class} attribute
+     *
+     * @return the class names, or an empty array if the attribute is {@code null} or empty
+     */
+    public static String[] splitClassNames(String classAttr) {
+        if (classAttr == null || classAttr.isEmpty()) {
+            return new String[0];
+        }
+        String[] classNames = classAttr.split(" ");
+        for (int i = 0; i < classNames.length; ++i) {
+            classNames[i] = classNames[i].trim();
+        }
+        return classNames;
     }
 }

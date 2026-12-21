@@ -50,6 +50,24 @@ public class CssTagSelectorItem implements ICssSelectorItem {
         this.isUniversal = "*".equals(tagName);
     }
 
+    /**
+     * Gets the lower-cased tag name this selector item matches.
+     *
+     * @return the tag name, or {@code *} for the universal selector item
+     */
+    public String getTagName() {
+        return tagName;
+    }
+
+    /**
+     * Checks whether this is the universal ({@code *}) selector item.
+     *
+     * @return {@code true} if this selector item matches any tag
+     */
+    public boolean isUniversal() {
+        return isUniversal;
+    }
+
     /* (non-Javadoc)
      * @see com.itextpdf.styledxmlparser.css.selector.item.ICssSelectorItem#getSpecificity()
      */

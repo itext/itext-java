@@ -45,7 +45,10 @@ import java.util.Map;
 public class CssStyleSheet {
 
     /** The list of CSS statements. */
-    private List<CssStatement> statements;
+    private final List<CssStatement> statements;
+
+    // Needs to be volatile, because CssStyleSheet can be created in a static context, see UserAgentCss#defaultCss.
+    private volatile CssRuleSetIndex ruleSetIndex;
 
     /**
      * Creates a new {@link CssStyleSheet} instance.
@@ -61,6 +64,7 @@ public class CssStyleSheet {
      */
     public void addStatement(CssStatement statement) {
         statements.add(statement);
+        onStatementsAppended(1);
     }
 
     /**
@@ -69,7 +73,9 @@ public class CssStyleSheet {
      * @param anotherCssStyleSheet the other CSS style sheet
      */
     public void appendCssStyleSheet(CssStyleSheet anotherCssStyleSheet) {
+        int appendedCount = anotherCssStyleSheet.statements.size();
         statements.addAll(anotherCssStyleSheet.statements);
+        onStatementsAppended(appendedCount);
     }
 
     /* (non-Javadoc)
@@ -164,12 +170,26 @@ public class CssStyleSheet {
      * @return the css rule sets
      */
     public List<CssRuleSet> getCssRuleSets(INode node, MediaDeviceDescription deviceDescription) {
-        List<CssRuleSet> ruleSets = new ArrayList<>();
-        for (CssStatement statement : statements) {
-            ruleSets.addAll(statement.getCssRuleSets(node, deviceDescription));
-        }
+        List<CssRuleSet> ruleSets = getRuleSetIndex().getCssRuleSets(node, deviceDescription);
         Collections.sort(ruleSets, new CssRuleSetComparator());
         return ruleSets;
+    }
+
+    private CssRuleSetIndex getRuleSetIndex() {
+        CssRuleSetIndex index = ruleSetIndex;
+        if (index == null) {
+            index = new CssRuleSetIndex(statements);
+            ruleSetIndex = index;
+        }
+        return index;
+    }
+
+    private void onStatementsAppended(int amount) {
+        CssRuleSetIndex index = ruleSetIndex;
+        if (index == null) {
+            return;
+        }
+        index.addStatements(statements.subList(statements.size() - amount, statements.size()));
     }
 
     /**

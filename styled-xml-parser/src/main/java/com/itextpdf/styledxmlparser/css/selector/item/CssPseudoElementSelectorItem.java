@@ -43,6 +43,15 @@ public class CssPseudoElementSelectorItem implements com.itextpdf.styledxmlparse
         this.pseudoElementName = pseudoElementName;
     }
 
+    /**
+     * Gets the name of the pseudo element this selector item matches.
+     *
+     * @return the pseudo element name
+     */
+    public String getPseudoElementName() {
+        return pseudoElementName;
+    }
+
     /* (non-Javadoc)
      * @see com.itextpdf.styledxmlparser.css.selector.item.ICssSelectorItem#getSpecificity()
      */
