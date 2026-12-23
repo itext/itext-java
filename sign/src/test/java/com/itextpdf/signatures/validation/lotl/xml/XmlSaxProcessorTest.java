@@ -61,6 +61,16 @@ public class XmlSaxProcessorTest extends ExtendedITextTest {
     }
 
     @Test
+    public void cdataIsReportedAsCharactersTest() {
+        // Canonicalization replaces CDATA sections with their text, so they are covered by the signature like text.
+        RecordingXmlHandler handler = new RecordingXmlHandler();
+        new XmlSaxProcessor().process(toStream("<root><a>plain <![CDATA[cdata]]> plain</a><b><![CDATA[only]]></b>"
+                + "</root>"), new HandlerProxy(handler));
+
+        Assertions.assertEquals("<root><a>plain cdata plain</a><b>only</b></root>", handler.getEvents());
+    }
+
+    @Test
     public void malformedXmlThrowsPdfExceptionTest() {
         Assertions.assertThrows(PdfException.class, () -> new XmlSaxProcessor().process(toStream("<root><a></root>"),
                 new HandlerProxy(new RecordingXmlHandler())));

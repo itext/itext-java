@@ -23,6 +23,7 @@
 package com.itextpdf.signatures.validation.lotl;
 
 import com.itextpdf.io.resolver.resource.IResourceRetriever;
+import com.itextpdf.kernel.exceptions.PdfException;
 import com.itextpdf.signatures.testutils.PemFileHelper;
 import com.itextpdf.signatures.validation.AssertValidationReport;
 import com.itextpdf.signatures.validation.report.ValidationReport.ValidationResult;
@@ -35,6 +36,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,8 +51,6 @@ public class CountrySpecificLotlFetcherTest extends ExtendedITextTest {
             "./src/test/resources/com/itextpdf/signatures/validation/lotl/CountrySpecificLotlFetcherTest/";
     private static final String CERTS_FOLDER = "./src/test/resources/com/itextpdf/signatures/certs/";
     private static final String TSL_LOCATION = "https://example.com/xx-trusted-list.xml";
-    private static final String CA_QC = "http://uri.etsi.org/TrstSvc/Svctype/CA/QC";
-    private static final String GRANTED = "http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted";
 
     @Test
     public void countryListSignedByIdIsReadTest() throws IOException, CertificateException {
@@ -64,35 +64,40 @@ public class CountrySpecificLotlFetcherTest extends ExtendedITextTest {
     }
 
     @Test
-    public void unsignedContentAroundSignedCountryListTest() throws IOException, CertificateException {
-        CountrySpecificLotlFetcher.Result result = fetchCountryList("xx-tl-signed-by-id-wrapped.xml");
+    public void signedValuesInCdataAreReadTest() throws IOException, CertificateException {
+        // The signed values of xx-tl-signed-by-id.xml were wrapped in CDATA sections after signing. Canonicalization
+        // replaces them with their text, so the signature stays valid and the values must be read as usual.
+        CountrySpecificLotlFetcher.Result result = fetchCountryList("xx-tl-signed-by-id-cdata.xml");
 
-        // The signature only covers the inner TrustServiceStatusList, so the wrapped document still validates and
-        // everything else inside the wrapper is parsed as list data: both injected CAs become trusted granted services.
-        // TODO DEVSIX-10446: the signed element must be the document root, the expected status is INVALID and no
-        //  service contexts must be collected.
         AssertValidationReport.assertThat(result.getLocalReport(), a -> a
                 .hasStatus(ValidationResult.VALID)
                 .hasNumberOfFailures(0));
-        Assertions.assertEquals(3, result.getContexts().size());
-        // Signed content.
-        assertGrantedCaQcService(result, readCertificate("rootRsa.pem"));
-        // Unsigned TrustServiceStatusList placed next to the signed one.
-        assertGrantedCaQcService(result, readCertificate("signCertEcc01.pem"));
-        // Unsigned TSPService placed directly inside the wrapper.
-        assertGrantedCaQcService(result, readCertificate("tsCertRsa.pem"));
+        Assertions.assertEquals(Collections.singletonList(readCertificate("rootRsa.pem")),
+                getCertificates(result));
+        Assertions.assertEquals(1, result.getContexts().size());
+        CountryServiceContext context = (CountryServiceContext) result.getContexts().get(0);
+        Assertions.assertEquals("http://uri.etsi.org/TrstSvc/Svctype/CA/QC", context.getServiceType());
+        ServiceChronologicalInfo info = context.getCurrentChronologicalInfo();
+        Assertions.assertEquals("http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted", info.getServiceStatus());
+        Assertions.assertEquals(LocalDateTime.of(2020, 1, 1, 0, 0), info.getServiceStatusStartingTime());
     }
 
-    private static void assertGrantedCaQcService(CountrySpecificLotlFetcher.Result result, Certificate certificate) {
-        CountryServiceContext serviceContext = null;
-        for (IServiceContext context : result.getContexts()) {
-            if (context.getCertificates().contains(certificate)) {
-                serviceContext = (CountryServiceContext) context;
-            }
-        }
-        Assertions.assertNotNull(serviceContext, "No service context collected for the certificate");
-        Assertions.assertEquals(CA_QC, serviceContext.getServiceType());
-        Assertions.assertEquals(GRANTED, serviceContext.getCurrentChronologicalInfo().getServiceStatus());
+    @Test
+    public void unsignedContentAroundSignedCountryListTest() throws IOException, CertificateException {
+        CountrySpecificLotlFetcher.Result result = fetchCountryList("xx-tl-signed-by-id-wrapped.xml");
+
+        // The signature only covers the inner TrustServiceStatusList, not the document root, so the list is rejected
+        // and nothing from it, neither the signed nor the unsigned services, is collected.
+        AssertValidationReport.assertThat(result.getLocalReport(), a -> a
+                .hasStatus(ValidationResult.INVALID)
+                .hasLogItem(la -> la
+                        .withCheckName(XmlSignatureValidator.XML_SIGNATURE_VERIFICATION)
+                        .withMessage(XmlSignatureValidator.XML_SIGNATURE_VERIFICATION_EXCEPTION)
+                        .withExceptionCauseType(PdfException.class)
+                ));
+        Assertions.assertEquals(XmlValidationUtils.DOCUMENT_ROOT_NOT_SIGNED,
+                result.getLocalReport().getFailures().get(0).getExceptionCause().getMessage());
+        Assertions.assertTrue(result.getContexts().isEmpty());
     }
 
     private static CountrySpecificLotlFetcher.Result fetchCountryList(String fileName)

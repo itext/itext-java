@@ -23,6 +23,7 @@
 package com.itextpdf.signatures.validation.lotl;
 
 import com.itextpdf.commons.utils.FileUtil;
+import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.kernel.exceptions.PdfException;
 import com.itextpdf.signatures.testutils.PemFileHelper;
 import com.itextpdf.signatures.validation.AssertValidationReport;
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.Test;
 @Tag("BouncyCastleIntegrationTest")
 public class XmlSignatureValidatorTest extends ExtendedITextTest {
     private static final String SRC = "./src/test/resources/com/itextpdf/signatures/validation/lotl/XmlSignatureValidatorTest/";
+    private static final String CERTS_SRC = "./src/test/resources/com/itextpdf/signatures/certs/";
 
     @Test
     public void lotlXmlValidationTest() throws CertificateException, IOException {
@@ -374,5 +376,78 @@ public class XmlSignatureValidatorTest extends ExtendedITextTest {
                     new XmlCountryCertificateHandler(Collections.<String>emptySet())).getCertificates(inputStream);
             Assertions.assertTrue(certificates.isEmpty());
         }
+    }
+
+    @Test
+    public void rootElementReferencedByIdTest() throws CertificateException, IOException {
+        ValidationReport report = validateSignedByIntermediate("signedXmlReferencingRootById.xml");
+        AssertValidationReport.assertThat(report, a -> a
+                .hasStatus(ValidationResult.VALID)
+                .hasNumberOfFailures(0)
+        );
+    }
+
+    @Test
+    public void childElementReferencedByIdTest() throws CertificateException, IOException {
+        // Only SchemeInformation is signed, the provider list next to it was replaced after signing.
+        ValidationReport report = validateSignedByIntermediate("signedXmlReferencingChildElement.xml");
+        assertSignatureScopeFailure(report, XmlValidationUtils.DOCUMENT_ROOT_NOT_SIGNED);
+    }
+
+    @Test
+    public void duplicatedRootIdTest() throws CertificateException, IOException {
+        ValidationReport report = validateSignedByIntermediate("signedXmlWithDuplicatedRootId.xml");
+        assertSignatureScopeFailure(report, MessageFormatUtil.format(XmlValidationUtils.DUPLICATED_ID, "tsl"));
+    }
+
+    @Test
+    public void xPathTransformTest() throws CertificateException, IOException {
+        // The XPath transform excludes the provider list from the digest, it was replaced after signing.
+        ValidationReport report = validateSignedByIntermediate("signedXmlWithXPathTransform.xml");
+        assertSignatureScopeFailure(report, MessageFormatUtil.format(XmlValidationUtils.UNSUPPORTED_TRANSFORM,
+                "http://www.w3.org/TR/1999/REC-xpath-19991116"));
+    }
+
+    @Test
+    public void inclusiveCanonicalizationTransformTest() throws CertificateException, IOException {
+        // Not the exclusive canonicalization of ETSI TS 119 612 Annex B.1.0, but it doesn't exclude any content.
+        ValidationReport report = validateSignedByIntermediate("signedXmlWithInclusiveCanonicalization.xml");
+        AssertValidationReport.assertThat(report, a -> a
+                .hasStatus(ValidationResult.VALID)
+                .hasNumberOfFailures(0)
+        );
+    }
+
+    @Test
+    public void externalReferenceTest() throws CertificateException, IOException {
+        // The second reference was added by hand: it is rejected before the signature is verified, so nothing is
+        // retrieved and the signature value, which no longer matches, is never checked.
+        ValidationReport report = validateSignedByIntermediate("signedXmlWithExternalReference.xml");
+        assertSignatureScopeFailure(report, MessageFormatUtil.format(XmlValidationUtils.NOT_SAME_DOCUMENT_REFERENCE,
+                "https://example.com/external.xml"));
+    }
+
+    private static ValidationReport validateSignedByIntermediate(String fileName)
+            throws CertificateException, IOException {
+        Certificate[] certificateChain = PemFileHelper.readFirstChain(CERTS_SRC + "intermediateRsa.pem");
+        TrustedCertificatesStore trustedStore = new TrustedCertificatesStore();
+        trustedStore.addGenerallyTrustedCertificates(Collections.singletonList(certificateChain[0]));
+        XmlSignatureValidator validator = new XmlSignatureValidator(trustedStore);
+        try (InputStream inputStream = FileUtil.getInputStreamForFile(SRC + fileName)) {
+            return validator.validate(inputStream);
+        }
+    }
+
+    private static void assertSignatureScopeFailure(ValidationReport report, String expectedCauseMessage) {
+        AssertValidationReport.assertThat(report, a -> a
+                .hasStatus(ValidationResult.INVALID)
+                .hasNumberOfFailures(1)
+                .hasNumberOfLogs(1)
+                .hasLogItem(la -> la
+                        .withCheckName(XmlSignatureValidator.XML_SIGNATURE_VERIFICATION)
+                        .withMessage(XmlSignatureValidator.XML_SIGNATURE_VERIFICATION_EXCEPTION)
+                        .withExceptionCauseType(PdfException.class)
+                ));
+        Assertions.assertEquals(expectedCauseMessage, report.getLogs().get(0).getExceptionCause().getMessage());
     }
 }
