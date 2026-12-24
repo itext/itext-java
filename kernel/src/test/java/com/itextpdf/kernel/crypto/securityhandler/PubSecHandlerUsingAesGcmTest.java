@@ -49,11 +49,13 @@ import com.itextpdf.test.TestUtil;
 import com.itextpdf.test.annotations.LogMessage;
 import com.itextpdf.test.annotations.LogMessages;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.PrivateKey;
 import java.security.Security;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.util.Arrays;
 import java.util.HashMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
@@ -124,6 +126,28 @@ public class PubSecHandlerUsingAesGcmTest extends ExtendedITextTest {
     }
 
     @Test
+    public void noncePartIsNotReusedWithinObjectTest() throws Exception {
+        try {
+            BouncyCastleFactoryCreator.getFactory().isEncryptionFeatureSupported(0, true);
+        } catch (Exception ignored) {
+            Assumptions.assumeTrue(false);
+        }
+        Assumptions.assumeTrue(!BouncyCastleFactoryCreator.getFactory().isInApprovedOnlyMode());
+
+        Certificate certificate = CryptoUtil.readPublicCertificate(
+                FileUtil.getInputStreamForFile(SOURCE_FOLDER + "test.cer"));
+        PubSecHandlerUsingAesGcm handler = new PubSecHandlerUsingAesGcm(new PdfDictionary(),
+                new Certificate[] {certificate}, new int[] {EncryptionConstants.ALLOW_PRINTING},
+                true, false);
+        handler.setHashKeyForNextObject(10, 0);
+
+        byte[] firstNoncePart = getNoncePart(handler);
+        byte[] secondNoncePart = getNoncePart(handler);
+
+        Assertions.assertFalse(Arrays.equals(firstNoncePart, secondNoncePart));
+    }
+
+    @Test
     public void invalidCryptFilterTest() {
         String fileName = "invalidCryptFilter.pdf";
         Exception e = Assertions.assertThrows(PdfException.class,
@@ -179,6 +203,14 @@ public class PubSecHandlerUsingAesGcmTest extends ExtendedITextTest {
         Exception e = Assertions.assertThrows(PdfException.class, () -> new PdfEncryption(dictionary, certificateKey,
                 certificate, FACTORY.getProviderName(), null));
         Assertions.assertEquals(KernelExceptionMessageConstant.NO_COMPATIBLE_ENCRYPTION_FOUND, e.getMessage());
+    }
+
+    private static byte[] getNoncePart(PubSecHandlerUsingAesGcm handler) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        handler.getEncryptionStream(baos);
+        // Creating the stream writes out the 12 byte initialization vector,
+        // which consists of 5 random bytes followed by the 7 byte nonce.
+        return Arrays.copyOfRange(baos.toByteArray(), 5, 12);
     }
 
     private void doEncrypt(String input, String output, boolean isPdf20) throws IOException, CertificateException {
