@@ -89,6 +89,15 @@ class MemoryLimitsAwareOutputStream extends ByteArrayOutputStream {
      * {@inheritDoc}
      */
     @Override
+    public synchronized void write(int b) {
+        ensureCapacity(1);
+        super.write(b);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public synchronized void write(byte[] b, int off, int len) {
         // NOTE: in case this method is updated, the ManualCompressionTest should be run!
         if ((off < 0) || (off > b.length) || (len < 0) ||
@@ -96,6 +105,11 @@ class MemoryLimitsAwareOutputStream extends ByteArrayOutputStream {
             throw new IndexOutOfBoundsException();
         }
 
+        ensureCapacity(len);
+        super.write(b, off, len);
+    }
+
+    private void ensureCapacity(int len) {
         int minCapacity = count + len;
         if (minCapacity < 0) {
             // overflow
@@ -124,6 +138,5 @@ class MemoryLimitsAwareOutputStream extends ByteArrayOutputStream {
             newCapacity = maxStreamSize;
             buf = Arrays.copyOf(buf, newCapacity);
         }
-        super.write(b, off, len);
     }
 }

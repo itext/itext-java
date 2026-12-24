@@ -65,4 +65,17 @@ public class MemoryLimitsAwareOutputStreamTest extends ExtendedITextTest {
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stream.write(new byte[1],0,  -1));
     }
+
+    @Test
+    public void testMaxSizeSingleByteWrites() {
+        MemoryLimitsAwareOutputStream stream = new MemoryLimitsAwareOutputStream();
+
+        stream.setMaxStreamSize(100);
+        for (int i = 0; i < 100; i++) {
+            stream.write(0);
+        }
+
+        Assertions.assertEquals(100, stream.size());
+        Assertions.assertThrows(MemoryLimitsAwareException.class, () -> stream.write(0));
+    }
 }
