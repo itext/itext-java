@@ -22,6 +22,8 @@
  */
 package com.itextpdf.kernel.pdf;
 
+import com.itextpdf.commons.utils.MessageFormatUtil;
+import com.itextpdf.kernel.exceptions.KernelExceptionMessageConstant;
 import com.itextpdf.kernel.exceptions.MemoryLimitsAwareException;
 import com.itextpdf.test.ExtendedITextTest;
 import org.junit.jupiter.api.Assertions;
@@ -32,7 +34,7 @@ import org.junit.jupiter.api.Tag;
 public class MemoryLimitsAwareOutputStreamTest extends ExtendedITextTest {
 
     @Test
-    public void testMaxSize() {
+    public void maxSizeTest() {
         byte[] bigArray = new byte[70];
         byte[] smallArray = new byte[31];
 
@@ -44,11 +46,15 @@ public class MemoryLimitsAwareOutputStreamTest extends ExtendedITextTest {
         stream.write(bigArray, 0, bigArray.length);
 
         Assertions.assertEquals(bigArray.length, stream.size());
-        Assertions.assertThrows(MemoryLimitsAwareException.class, () -> stream.write(smallArray, 0, smallArray.length));
+        MemoryLimitsAwareException exception = Assertions.assertThrows(MemoryLimitsAwareException.class,
+                () -> stream.write(smallArray, 0, smallArray.length));
+        Assertions.assertEquals(MessageFormatUtil.format(
+                KernelExceptionMessageConstant.DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED,
+                "0MB"), exception.getMessage());
     }
 
     @Test
-    public void testNegativeSize() {
+    public void negativeSizeTest() {
         byte[] zeroArray = new byte[0];
 
         MemoryLimitsAwareOutputStream stream = new MemoryLimitsAwareOutputStream();
@@ -56,18 +62,22 @@ public class MemoryLimitsAwareOutputStreamTest extends ExtendedITextTest {
         stream.setMaxStreamSize(-100);
 
         Assertions.assertEquals(-100, stream.getMaxStreamSize());
-        Assertions.assertThrows(MemoryLimitsAwareException.class, () -> stream.write(zeroArray, 0, zeroArray.length));
+        MemoryLimitsAwareException exception = Assertions.assertThrows(MemoryLimitsAwareException.class,
+                () -> stream.write(zeroArray, 0, zeroArray.length));
+        Assertions.assertEquals(MessageFormatUtil.format(
+                KernelExceptionMessageConstant.DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED,
+                "0MB"), exception.getMessage());
     }
 
     @Test
-    public void testIncorrectLength() {
+    public void incorrectLengthTest() {
         MemoryLimitsAwareOutputStream stream = new MemoryLimitsAwareOutputStream();
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> stream.write(new byte[1],0,  -1));
     }
 
     @Test
-    public void testMaxSizeSingleByteWrites() {
+    public void maxSizeSingleByteWritesTest() {
         MemoryLimitsAwareOutputStream stream = new MemoryLimitsAwareOutputStream();
 
         stream.setMaxStreamSize(100);
@@ -76,6 +86,10 @@ public class MemoryLimitsAwareOutputStreamTest extends ExtendedITextTest {
         }
 
         Assertions.assertEquals(100, stream.size());
-        Assertions.assertThrows(MemoryLimitsAwareException.class, () -> stream.write(0));
+        MemoryLimitsAwareException exception = Assertions.assertThrows(MemoryLimitsAwareException.class,
+                () -> stream.write(0));
+        Assertions.assertEquals(MessageFormatUtil.format(
+                KernelExceptionMessageConstant.DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED,
+                "0MB"), exception.getMessage());
     }
 }

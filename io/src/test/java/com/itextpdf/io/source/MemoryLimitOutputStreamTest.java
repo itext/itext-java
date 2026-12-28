@@ -22,7 +22,9 @@
  */
 package com.itextpdf.io.source;
 
+import com.itextpdf.commons.utils.MessageFormatUtil;
 import com.itextpdf.io.exceptions.IOException;
+import com.itextpdf.io.exceptions.IoExceptionMessageConstant;
 import com.itextpdf.io.image.ImageMemoryQuota;
 import com.itextpdf.io.image.ImageMemoryLimit;
 import com.itextpdf.test.ExtendedITextTest;
@@ -138,6 +140,23 @@ public class MemoryLimitOutputStreamTest extends ExtendedITextTest {
         stream.write(1);
         stream.write(2);
         Assertions.assertEquals(2, stream.size());
+    }
+
+    @Test
+    public void maxSizeSingleByteWritesTest() {
+        int maxSize = 100;
+        MemoryLimitOutputStream stream = new MemoryLimitOutputStream(
+                new ImageMemoryQuota(0, new ImageMemoryLimit(maxSize)));
+
+        for (int i = 0; i < maxSize; i++) {
+            stream.write(0);
+        }
+
+        Assertions.assertEquals(maxSize, stream.size());
+        IOException exception = Assertions.assertThrows(IOException.class, () -> stream.write(0));
+        Assertions.assertEquals(MessageFormatUtil.format(
+                IoExceptionMessageConstant.DURING_DECOMPRESSION_SINGLE_STREAM_OCCUPIED_MORE_MEMORY_THAN_ALLOWED,
+                maxSize), exception.getMessage());
     }
 
     @Test
