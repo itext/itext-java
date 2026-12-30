@@ -164,7 +164,11 @@ public class OCSPValidatorIntegrationTest extends ExtendedITextTest {
 
         AssertValidationReport.assertThat(report, a -> a
                 .hasNumberOfFailures(1)
-                .hasNumberOfLogs(1)
+                .hasNumberOfLogs(2)
+                .hasLogItem(al -> al
+                        .withCheckName(OCSPValidator.OCSP_CHECK)
+                        .withMessage(OCSPValidator.OCSP_RESPONDER_IS_CA)
+                    )
                 .hasLogItem(al -> al
                     .withCheckName(OCSPValidator.OCSP_CHECK)
                     .withMessage(OCSPValidator.CERT_IS_REVOKED)

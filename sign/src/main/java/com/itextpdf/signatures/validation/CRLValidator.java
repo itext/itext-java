@@ -195,10 +195,11 @@ public class CRLValidator {
         }
 
         // Verify the CRL issuer.
-        verifyCrlIntegrity(report, localContext, certificate, crl, responseGenerationDate);
-
-        // Check the status of the certificate.
-        verifyRevocation(report, certificate, validationDate, crl);
+        if (verifyCrlIntegrity(report, localContext, certificate, crl, responseGenerationDate)) {
+            // Check the status of the certificate. The entries are only meaningful when the CRL is known to come
+            // from an authorized CRL issuer.
+            verifyRevocation(report, certificate, validationDate, crl);
+        }
 
         if (report.getValidationResult() == ValidationReport.ValidationResult.VALID) {
             checkedReasonsMask.put(certificate, interimReasonsMask);
@@ -287,20 +288,20 @@ public class CRLValidator {
         return interimReasonsMask;
     }
 
-    private void verifyCrlIntegrity(ValidationReport report, ValidationContext context, X509Certificate certificate,
-            X509CRL crl, Date responseGenerationDate) {
+    private boolean verifyCrlIntegrity(ValidationReport report, ValidationContext context,
+            X509Certificate certificate, X509CRL crl, Date responseGenerationDate) {
         Certificate[][] certificateSets;
         try {
             certificateSets = certificateRetriever.getCrlIssuerCertificatesByName(crl);
         } catch (RuntimeException e) {
             report.addReportItem(new CertificateReportItem(certificate, CRL_CHECK, CRL_ISSUER_REQUEST_FAILED, e,
                     ReportItemStatus.INDETERMINATE));
-            return;
+            return false;
         }
         if (certificateSets == null || certificateSets.length == 0) {
             report.addReportItem(new CertificateReportItem(certificate, CRL_CHECK, CRL_ISSUER_NOT_FOUND,
                     ReportItemStatus.INDETERMINATE));
-            return;
+            return false;
         }
         // We need to sort certificates to process them starting from those, better suited for PAdES validation.
         List<Certificate[]> certificatesList =
@@ -349,7 +350,7 @@ public class CRLValidator {
                 addResponderValidationReport(candidateReport, responderReport);
                 if (candidateReport.getValidationResult() == ValidationResult.VALID) {
                     report.merge(candidateReport);
-                    return;
+                    return true;
                 }
             }
         }
@@ -357,6 +358,7 @@ public class CRLValidator {
         for (ValidationReport candidateReport : candidateReports) {
             report.merge(candidateReport);
         }
+        return false;
     }
 
     private List<X509Certificate> getRoots(Certificate cert) {
