@@ -86,7 +86,7 @@ public class StandardHandlerUsingAesGcm extends StandardHandlerUsingAes256 {
 
     @Override
     public OutputStreamEncryption getEncryptionStream(OutputStream os) {
-        int ctr = inObjectNonceCounter;
+        int ctr = inObjectNonceCounter++;
         noncePart[0] = (byte) (ctr >>> 8);
         noncePart[1] = (byte) ctr;
         return new OutputStreamAesGcmEncryption(os, nextObjectKey, noncePart);

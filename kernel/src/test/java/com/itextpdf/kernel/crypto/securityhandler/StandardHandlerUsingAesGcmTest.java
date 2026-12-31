@@ -51,9 +51,11 @@ import com.itextpdf.test.TestUtil;
 import com.itextpdf.test.annotations.LogMessage;
 import com.itextpdf.test.annotations.LogMessages;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.Security;
+import java.util.Arrays;
 import java.util.HashMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
@@ -141,6 +143,18 @@ public class StandardHandlerUsingAesGcmTest extends ExtendedITextTest {
     public void ciphertextTamperedTest() throws IOException {
         String srcFile = SRC + "encryptedDocumentTamperedCiphertext.pdf";
         assertTampered(srcFile);
+    }
+
+    @Test
+    public void noncePartIsNotReusedWithinObjectTest() {
+        StandardHandlerUsingAesGcm handler = new StandardHandlerUsingAesGcm(new PdfDictionary(),
+                USER_PASSWORD, OWNER_PASSWORD, EncryptionConstants.ALLOW_PRINTING, true, false);
+        handler.setHashKeyForNextObject(10, 0);
+
+        byte[] firstNoncePart = getNoncePart(handler);
+        byte[] secondNoncePart = getNoncePart(handler);
+
+        Assertions.assertFalse(Arrays.equals(firstNoncePart, secondNoncePart));
     }
 
     @Test
@@ -251,6 +265,14 @@ public class StandardHandlerUsingAesGcmTest extends ExtendedITextTest {
         PdfDictionary dictionary = new PdfDictionary(encMap);
         Exception e = Assertions.assertThrows(PdfException.class, () -> new PdfEncryption(dictionary, password, documentId));
         Assertions.assertEquals(KernelExceptionMessageConstant.NO_COMPATIBLE_ENCRYPTION_FOUND, e.getMessage());
+    }
+
+    private static byte[] getNoncePart(StandardHandlerUsingAesGcm handler) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        handler.getEncryptionStream(baos);
+        // Creating the stream writes out the 12 byte initialization vector,
+        // which consists of 5 random bytes followed by the 7 byte nonce.
+        return Arrays.copyOfRange(baos.toByteArray(), 5, 12);
     }
 
     private void assertTampered(String outFile) throws IOException {
