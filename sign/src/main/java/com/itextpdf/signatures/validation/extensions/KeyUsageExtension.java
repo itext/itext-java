@@ -140,13 +140,15 @@ public class KeyUsageExtension extends CertificateExtension {
         // bit strings are stored with the big-endian byte order and padding on the end,
         // the big endian notation causes a shift in actual integer values for bits 1-8 becoming 0-7 and bit 1
         // the 7 bits padding makes for bit 0 to become bit 7 of the first byte
-        for (int i = 0; i < providedKeyUsageFlags.length - 1; ++i) {
+        // a certificate may declare a longer bit string than the nine usages defined by RFC 5280,
+        // those extra bits carry no key usage meaning and are skipped here
+        for (int i = 0; i < 8; ++i) {
             if (providedKeyUsageFlags[i]) {
-                bitmap +=  1 << (8-i-1);
+                bitmap |=  1 << (8-i-1);
             }
         }
         if (providedKeyUsageFlags[8]) {
-            bitmap +=  0x8000;
+            bitmap |=  0x8000;
         }
         if ((bitmap & keyUsage) != keyUsage) {
             message = new StringBuilder(messagePreAmble).append(

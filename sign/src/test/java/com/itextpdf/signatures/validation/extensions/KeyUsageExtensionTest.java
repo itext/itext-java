@@ -194,6 +194,26 @@ public class KeyUsageExtensionTest extends ExtendedITextTest {
     }
 
     @Test
+    public void keyUsageOversizedBitStringNotExpectedTest() throws CertificateException, IOException {
+        String certName = certsSrc + "keyUsageOversizedBitStringCert.pem";
+        X509Certificate certificate = (X509Certificate) PemFileHelper.readFirstChain(certName)[0];
+
+        KeyUsageExtension extension = new KeyUsageExtension(KeyUsage.KEY_CERT_SIGN);
+
+        Assertions.assertFalse(extension.existsInCertificate(certificate));
+    }
+
+    @Test
+    public void keyUsageOversizedBitStringExpectedTest() throws CertificateException, IOException {
+        String certName = certsSrc + "keyUsageOversizedBitStringCert.pem";
+        X509Certificate certificate = (X509Certificate) PemFileHelper.readFirstChain(certName)[0];
+
+        KeyUsageExtension extension = new KeyUsageExtension(KeyUsage.DIGITAL_SIGNATURE);
+
+        Assertions.assertTrue(extension.existsInCertificate(certificate));
+    }
+
+    @Test
     public void keyUsageTranslationTest() throws CertificateException, IOException {
         String certName = certsSrc + "keyUsageDecipherOnlyCert.pem";
         KeyUsageExtension extension = new KeyUsageExtension(KeyUsage.DECIPHER_ONLY);
