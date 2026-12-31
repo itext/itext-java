@@ -29,8 +29,11 @@ import com.itextpdf.kernel.crypto.OID;
 
 import java.security.cert.CertificateParsingException;
 import java.security.cert.X509Certificate;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Class representing "Extended Key Usage" extension.
@@ -47,6 +50,13 @@ public class ExtendedKeyUsageExtension extends CertificateExtension {
     public static final String ACTUAL = "But found :";
     public static final String NO_EXTENDED_KEY_USAGES_WERE_FOUND = " But no extended key usages were found.";
     public static final String ERROR_OCCURRED_DURING_RETRIEVAL = " But error occurred during retrieval ";
+
+    // Key purposes which shall be granted to the certificate explicitly. RFC 6960 section 4.2.2.2 requires
+    // id-kp-OCSPSigning to be present in the certificate of a delegated OCSP responder, and RFC 3161 section 2.3
+    // requires id-kp-timeStamping to be present in the certificate of a TSA, so anyExtendedKeyUsage doesn't
+    // grant these two key purposes.
+    private static final Set<String> EXPLICITLY_REQUIRED_KEY_PURPOSES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(OCSP_SIGNING, TIME_STAMPING)));
 
     private final List<String> extendedKeyUsageOids;
     private String errorMessage = "";
@@ -65,6 +75,9 @@ public class ExtendedKeyUsageExtension extends CertificateExtension {
     /**
      * Check if this extension is present in the provided certificate. In case of {@link ExtendedKeyUsageExtension},
      * check if this extended key usage OIDs are present. Other values may be present as well.
+     * <p>
+     * anyExtendedKeyUsage, which is present in the certificate, satisfies any expected key usage except for
+     * OCSP signing and time stamping, because those two shall be granted to the certificate explicitly.
      *
      * @param certificate {@link X509Certificate} in which this extension shall be present
      *
@@ -85,8 +98,11 @@ public class ExtendedKeyUsageExtension extends CertificateExtension {
             return false;
         }
 
-        if (providedExtendedKeyUsage.contains(ANY_EXTENDED_KEY_USAGE_OID) ||
-                new HashSet<>(providedExtendedKeyUsage).containsAll(extendedKeyUsageOids)) {
+        if (new HashSet<>(providedExtendedKeyUsage).containsAll(extendedKeyUsageOids)) {
+            return true;
+        }
+
+        if (providedExtendedKeyUsage.contains(ANY_EXTENDED_KEY_USAGE_OID) && !explicitKeyPurposeRequired()) {
             return true;
         }
 
@@ -98,6 +114,15 @@ public class ExtendedKeyUsageExtension extends CertificateExtension {
         }
         sb.append(')');
         errorMessage = sb.toString();
+        return false;
+    }
+
+    private boolean explicitKeyPurposeRequired() {
+        for (String oid : extendedKeyUsageOids) {
+            if (EXPLICITLY_REQUIRED_KEY_PURPOSES.contains(oid)) {
+                return true;
+            }
+        }
         return false;
     }
 

@@ -122,7 +122,32 @@ public class ExtendedKeyUsageExtensionTest extends ExtendedITextTest {
         ExtendedKeyUsageExtension extension = new ExtendedKeyUsageExtension(
                 Arrays.asList(ExtendedKeyUsageExtension.CODE_SIGNING, ExtendedKeyUsageExtension.OCSP_SIGNING));
 
-        Assertions.assertTrue(extension.existsInCertificate(certificate));
+        // OCSP signing is expected as well, and anyExtendedKeyUsage doesn't grant it.
+        Assertions.assertFalse(extension.existsInCertificate(certificate));
+    }
+
+    @Test
+    public void extendedKeyUsageAnyUsageOcspSigningNotExpectedTest() throws CertificateException, IOException {
+        String certName = certsSrc + "extendedKeyUsageAnyUsageCert.pem";
+        X509Certificate certificate = (X509Certificate) PemFileHelper.readFirstChain(certName)[0];
+
+        ExtendedKeyUsageExtension extension = new ExtendedKeyUsageExtension(
+                Collections.singletonList(ExtendedKeyUsageExtension.OCSP_SIGNING));
+
+        // RFC 6960 section 4.2.2.2 requires id-kp-OCSPSigning to be present in the responder certificate.
+        Assertions.assertFalse(extension.existsInCertificate(certificate));
+    }
+
+    @Test
+    public void extendedKeyUsageAnyUsageTimeStampingNotExpectedTest() throws CertificateException, IOException {
+        String certName = certsSrc + "extendedKeyUsageAnyUsageCert.pem";
+        X509Certificate certificate = (X509Certificate) PemFileHelper.readFirstChain(certName)[0];
+
+        ExtendedKeyUsageExtension extension = new ExtendedKeyUsageExtension(
+                Collections.singletonList(ExtendedKeyUsageExtension.TIME_STAMPING));
+
+        // RFC 3161 section 2.3 requires id-kp-timeStamping to be present in the TSA certificate.
+        Assertions.assertFalse(extension.existsInCertificate(certificate));
     }
 
     @Test
