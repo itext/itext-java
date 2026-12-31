@@ -224,8 +224,14 @@ public class OCSPValidator {
                                     revokedStatus.getRevocationTime()), ReportItemStatus.INFO));
                 }
             } else if (revokedStatus != null) {
-                candidateReports[i].addReportItem(
-                        new CertificateReportItem(certificate, OCSP_CHECK, CERT_IS_REVOKED, ReportItemStatus.INVALID));
+                // Check if the OCSP response is genuine, a revoked status is only meaningful when it comes from
+                // an authorized responder.
+                verifyOcspResponder(candidateReports[i], localContext, ocspResp, issuerCerts.get(i), certificate,
+                        responseGenerationDate);
+                if (candidateReports[i].getValidationResult() == ValidationResult.VALID) {
+                    candidateReports[i].addReportItem(new CertificateReportItem(certificate, OCSP_CHECK,
+                            CERT_IS_REVOKED, ReportItemStatus.INVALID));
+                }
             } else {
                 candidateReports[i].addReportItem(new CertificateReportItem(certificate, OCSP_CHECK,
                         CERT_STATUS_IS_UNKNOWN, ReportItemStatus.INDETERMINATE));

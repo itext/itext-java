@@ -315,6 +315,29 @@ public class CRLValidatorTest extends ExtendedITextTest {
     }
 
     @Test
+    //CRL response is invalid (signature not matching) and marks the certificate as revoked
+    public void crlSignatureMismatchForRevokedCertTest() throws Exception {
+        retrieveTestResources("happyPath");
+        byte[] crl = createCrl(
+                crlIssuerCert,
+                intermediateKey,
+                DateTimeUtil.addDaysToDate(TimeTestUtil.TEST_DATE_TIME, +18),
+                DateTimeUtil.addDaysToDate(TimeTestUtil.TEST_DATE_TIME, +23),
+                signCert, DateTimeUtil.addDaysToDate(TimeTestUtil.TEST_DATE_TIME, -1), 1
+
+        );
+        ValidationReport report = performValidation("happyPath",
+                TimeTestUtil.TEST_DATE_TIME, crl);
+        AssertValidationReport.assertThat(report, a -> a
+                .hasStatus(ValidationReport.ValidationResult.INDETERMINATE)
+                .hasLogItem(la -> la
+                        .withMessage(CRLValidator.CRL_INVALID)
+                        .withStatus(ReportItem.ReportItemStatus.INDETERMINATE))
+                .hasLogItems(0, 0, la -> la
+                        .withMessageContains("Certificate was revoked by")));
+    }
+
+    @Test
     public void crlContainsOnlyCACertsTest() throws Exception {
         String crlPath = SOURCE_FOLDER + "issuingDistributionPointTest/onlyCA.crl";
         ValidationReport report = checkCrlScope(crlPath);
